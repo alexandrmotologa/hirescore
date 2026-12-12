@@ -18,7 +18,11 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ActionLoader } from "@/components/shared/ActionLoader";
 import { HitlBadge } from "@/components/shared/HitlBadge";
 import { SAMPLE_CV_FIXTURES } from "@/lib/data/seed";
-import { getCandidateDisplayName, isCandidateMasked, maskBlindText } from "@/lib/domain/blind";
+import {
+  getCandidateDisplayName,
+  isCandidateMasked,
+  maskBlindText,
+} from "@/lib/domain/blind";
 import { sortCandidatesLeaderboard } from "@/lib/domain/rubric";
 import {
   formatCandidateStatus,
@@ -28,7 +32,12 @@ import {
   formatVerificationStatus,
 } from "@/lib/i18n/labels";
 import { useHiringStore } from "@/lib/storage/store";
-import { AiEngineUsed, AiNoticeReason, CandidateEvaluation, CriterionEvidence } from "@/lib/storage/types";
+import {
+  AiEngineUsed,
+  AiNoticeReason,
+  CandidateEvaluation,
+  CriterionEvidence,
+} from "@/lib/storage/types";
 
 function HighlightedCvText({
   text,
@@ -97,7 +106,6 @@ function HighlightedCvText({
 export default function ScreeningPage() {
   const {
     state,
-    locale,
     t,
     pushToast,
     addCandidateEvaluation,
@@ -318,7 +326,7 @@ export default function ScreeningPage() {
     ? roleCandidates.findIndex((c) => c.id === selectedCandidate.id)
     : 0;
   const selectedDisplayName = selectedCandidate
-    ? getCandidateDisplayName(selectedCandidate, selectedIndex, state.blindMode, locale)
+    ? getCandidateDisplayName(selectedCandidate, selectedIndex, state.blindMode)
     : "";
 
   return (
@@ -429,7 +437,7 @@ export default function ScreeningPage() {
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs text-slate-500 tabular-nums">
+                <span className="font-mono text-xs text-slate-600 tabular-nums">
                   {pastedCvText.length}/20000
                 </span>
                 <button
@@ -484,8 +492,7 @@ export default function ScreeningPage() {
                   const displayName = getCandidateDisplayName(
                     cand,
                     idx,
-                    state.blindMode,
-                    locale
+                    state.blindMode
                   );
                   return (
                     <button
@@ -530,7 +537,7 @@ export default function ScreeningPage() {
                         </span>
                         {cand.status !== "MISSING_MUST_HAVE" && (
                           <span className="no-wrap-control rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-800">
-                            {formatCandidateStatus(cand.status, locale)}
+                            {formatCandidateStatus(cand.status)}
                           </span>
                         )}
                       </div>
@@ -554,7 +561,7 @@ export default function ScreeningPage() {
                           ? "[CONTACT MASKED]"
                           : `${selectedCandidate.email || "No email"} · ${selectedCandidate.location || "Location unspecified"}`}
                         {" · "}
-                        {formatEngineLabel(selectedCandidate.engineUsed, locale)}
+                        {formatEngineLabel(selectedCandidate.engineUsed)}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -587,10 +594,10 @@ export default function ScreeningPage() {
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-sm font-semibold text-slate-900">
-                                  {locale === "ro" ? crit.labelRo : crit.label}
+                                  {crit.label}
                                 </span>
                                 <span className="no-wrap-control rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                                  {formatCriterionCategory(crit.category, locale)} · W{crit.weight}
+                                  {formatCriterionCategory(crit.category)} · W{crit.weight}
                                 </span>
                               </div>
                               <div className="flex flex-wrap items-center gap-1.5">
@@ -610,20 +617,17 @@ export default function ScreeningPage() {
                                   ) : (
                                     <XCircle className="h-3 w-3" strokeWidth={2} />
                                   )}
-                                  {formatEvidenceTier(crit.tier, locale)}
+                                  {formatEvidenceTier(crit.tier)}
                                 </span>
 
                                 <span className="no-wrap-control rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                                  {formatVerificationStatus(
-                                    crit.verificationStatus,
-                                    locale
-                                  )}
+                                  {formatVerificationStatus(crit.verificationStatus)}
                                 </span>
                               </div>
                             </div>
 
                             <p className="mt-1.5 text-xs text-slate-700">
-                              {locale === "ro" ? crit.rationaleRo : crit.rationaleEn}
+                              {crit.rationaleEn}
                             </p>
 
                             {crit.evidenceQuote ? (
@@ -680,10 +684,10 @@ export default function ScreeningPage() {
                           className="rounded-lg border border-slate-200 bg-white p-3"
                         >
                           <p className="text-sm font-medium text-slate-900">
-                            {locale === "ro" ? q.questionRo : q.questionEn}
+                            {q.questionEn}
                           </p>
                           <p className="mt-1 text-xs text-slate-600">
-                            {locale === "ro" ? q.probingGoalRo : q.probingGoalEn}
+                            {q.probingGoalEn}
                           </p>
                         </li>
                       ))}
@@ -758,9 +762,7 @@ export default function ScreeningPage() {
                           {t.screening.rejectionEmailTitle}
                         </p>
                         <p className="mt-1 text-xs leading-relaxed text-slate-700">
-                          {locale === "ro"
-                            ? `Bună ${selectedCandidate.fullName}, îți mulțumim pentru interesul față de rolul ${activeRole.titleRo}. În urma evaluării pe rubrică, am avansat candidaturi care acoperă integral cerințele eliminatorii (${selectedCandidate.criterionResults.filter((c) => c.tier === "missing").map((c) => c.labelRo).join(", ") || "profilul curent"}).`
-                            : `Hi ${selectedCandidate.fullName}, thank you for applying for ${activeRole.title}. Following our rubric review, we moved forward with candidates covering all mandatory criteria (${selectedCandidate.criterionResults.filter((c) => c.tier === "missing").map((c) => c.label).join(", ") || "current role scope"}).`}
+                          {`Hi ${selectedCandidate.fullName}, thank you for applying for ${activeRole.title}. Following our rubric review, we moved forward with candidates covering all mandatory criteria (${selectedCandidate.criterionResults.filter((c) => c.tier === "missing").map((c) => c.label).join(", ") || "current role scope"}).`}
                         </p>
                       </div>
                     )}

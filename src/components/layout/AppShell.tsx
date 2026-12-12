@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BookOpen,
   CalendarClock,
   Eye,
   EyeOff,
@@ -12,33 +11,24 @@ import {
   LayoutDashboard,
   ListChecks,
   Menu,
-  MessageSquare,
-  RotateCcw,
   Settings,
   ShieldCheck,
   X,
 } from "lucide-react";
 import { useHiringStore } from "@/lib/storage/store";
-import { DemoGuideDrawer } from "./DemoGuideDrawer";
-import { QaDrawer } from "./QaDrawer";
 import { SettingsModal } from "./SettingsModal";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const {
     state,
-    locale,
     t,
     toasts,
     dismissToast,
-    setLocale,
     setSelectedRoleId,
     toggleBlindMode,
-    resetDemo,
   } = useHiringStore();
 
-  const [guideOpen, setGuideOpen] = useState(false);
-  const [qaOpen, setQaOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
@@ -55,7 +45,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#0369A1] focus:px-3.5 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
       >
-        {locale === "ro" ? "Sari la conținutul principal" : "Skip to main content"}
+        Skip to main content
       </a>
       <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
@@ -93,62 +83,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
-            <div
-              role="group"
-              aria-label="Language switch"
-              className="no-wrap-control inline-flex rounded-lg border border-slate-300 bg-slate-50 p-0.5"
-            >
-              <button
-                type="button"
-                onClick={() => setLocale("en")}
-                className={`no-wrap-control rounded-md px-2 py-1 text-xs font-semibold transition cursor-pointer ${
-                  locale === "en"
-                    ? "bg-[#0369A1] text-white"
-                    : "text-slate-700 hover:text-slate-900"
-                }`}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => setLocale("ro")}
-                className={`no-wrap-control rounded-md px-2 py-1 text-xs font-semibold transition cursor-pointer ${
-                  locale === "ro"
-                    ? "bg-[#0369A1] text-white"
-                    : "text-slate-700 hover:text-slate-900"
-                }`}
-              >
-                RO
-              </button>
-            </div>
-
             <button
               type="button"
-              onClick={() => setQaOpen(true)}
-              className="no-wrap-control hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[#0369A1] px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-[#075985] cursor-pointer"
+              onClick={toggleBlindMode}
+              className={`no-wrap-control hidden sm:inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+                state.blindMode
+                  ? "border-amber-300 bg-amber-50 text-amber-900"
+                  : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
             >
-              <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.75} />
-              {t.common.askAssistant}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void resetDemo()}
-              aria-label={t.common.resetDemo}
-              title={t.common.resetDemo}
-              className="no-wrap-control hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 cursor-pointer"
-            >
-              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
-              {t.common.resetDemo}
+              {state.blindMode ? (
+                <EyeOff className="h-3.5 w-3.5" strokeWidth={1.75} />
+              ) : (
+                <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
+              )}
+              {state.blindMode ? t.common.blindModeOn : t.common.blindModeOff}
             </button>
 
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
               aria-label={t.common.settings}
-              className="no-wrap-control hidden md:inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white p-1.5 text-slate-700 transition hover:bg-slate-50 cursor-pointer"
+              title={t.common.settings}
+              className="no-wrap-control inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 cursor-pointer"
             >
               <Settings className="h-4 w-4" strokeWidth={1.75} />
+              <span className="hidden md:inline">{t.common.settings}</span>
             </button>
 
             <button
@@ -166,7 +126,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {/* Role Context & Screening Mode Sub-Bar */}
+        {/* Role Context Sub-Bar */}
         <div className="border-t border-slate-200 bg-slate-50/80">
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
             <div className="flex items-center gap-2 min-w-0">
@@ -184,39 +144,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 {state.roles.map((role) => (
                   <option key={role.id} value={role.id}>
-                    {locale === "ro" ? role.titleRo : role.title}
+                    {role.title}
                   </option>
                 ))}
               </select>
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={toggleBlindMode}
-                className={`no-wrap-control inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
-                  state.blindMode
-                    ? "border-amber-300 bg-amber-50 text-amber-900"
-                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                }`}
-              >
-                {state.blindMode ? (
-                  <EyeOff className="h-3.5 w-3.5" strokeWidth={1.75} />
-                ) : (
-                  <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
-                )}
-                {state.blindMode ? t.common.blindModeOn : t.common.blindModeOff}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setGuideOpen(true)}
-                className="no-wrap-control hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-50 cursor-pointer"
-              >
-                <BookOpen className="h-3.5 w-3.5" strokeWidth={1.75} />
-                {t.common.demoGuide}
-              </button>
-            </div>
+            <p className="text-xs text-slate-600 truncate">{t.tagline}</p>
           </div>
         </div>
 
@@ -244,7 +178,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 );
               })}
             </nav>
-            <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+            <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3 sm:hidden">
               <button
                 type="button"
                 onClick={toggleBlindMode}
@@ -257,53 +191,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
                 {state.blindMode ? t.common.blindModeOn : t.common.blindModeOff}
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileNavOpen(false);
-                  setQaOpen(true);
-                }}
-                className="no-wrap-control inline-flex items-center gap-1.5 rounded-lg bg-[#0369A1] px-2.5 py-1.5 text-xs font-medium text-white cursor-pointer"
-              >
-                <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.75} />
-                {t.common.askAssistant}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileNavOpen(false);
-                  setGuideOpen(true);
-                }}
-                className="no-wrap-control inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 cursor-pointer"
-              >
-                <BookOpen className="h-3.5 w-3.5" strokeWidth={1.75} />
-                {t.common.demoGuide}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileNavOpen(false);
-                  setSettingsOpen(true);
-                }}
-                className="no-wrap-control inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 cursor-pointer"
-              >
-                <Settings className="h-3.5 w-3.5" strokeWidth={1.75} />
-                {t.common.settings}
-              </button>
-              <button
-                type="button"
-                onClick={() => void resetDemo()}
-                className="no-wrap-control inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 cursor-pointer"
-              >
-                <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
-                {t.common.resetDemo}
-              </button>
             </div>
           </div>
         )}
       </header>
 
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 focus:outline-none">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 focus:outline-none"
+      >
         {children}
       </main>
 
@@ -340,8 +237,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <DemoGuideDrawer open={guideOpen} onClose={() => setGuideOpen(false)} />
-      <QaDrawer open={qaOpen} onClose={() => setQaOpen(false)} />
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );

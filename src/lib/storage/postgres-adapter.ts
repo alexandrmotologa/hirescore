@@ -4,10 +4,11 @@ import { HiringState, HiringStateSchema } from "./types";
 
 export class PostgresStore implements HiringDataStore {
   private readonly workspaceId: string;
-  private readonly fallback = new LocalDemoStore();
+  private readonly fallback: LocalDemoStore;
 
   constructor(workspaceId = "default") {
     this.workspaceId = workspaceId;
+    this.fallback = new LocalDemoStore(workspaceId);
   }
 
   async loadState(): Promise<HiringState> {

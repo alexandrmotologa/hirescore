@@ -6,10 +6,14 @@ import { formatChannelLabel, formatDeliveryStatus } from "@/lib/i18n/labels";
 import { useHiringStore } from "@/lib/storage/store";
 
 export function AuditOutbox() {
-  const { state, locale, t, pushToast, markOutboxStatus } = useHiringStore();
+  const { state, t, pushToast, markOutboxStatus } = useHiringStore();
   const [sendingId, setSendingId] = useState<string | null>(null);
 
-  async function handleTestWebhook(outboxId: string, event: string, payload: Record<string, unknown>) {
+  async function handleTestWebhook(
+    outboxId: string,
+    event: string,
+    payload: Record<string, unknown>
+  ) {
     setSendingId(outboxId);
     try {
       const res = await fetch("/api/webhooks/dispatch", {
@@ -21,7 +25,11 @@ export function AuditOutbox() {
           payload,
         }),
       });
-      const data = (await res.json()) as { delivered?: boolean; simulated?: boolean; error?: string };
+      const data = (await res.json()) as {
+        delivered?: boolean;
+        simulated?: boolean;
+        error?: string;
+      };
       if (!res.ok) {
         markOutboxStatus(outboxId, "failed");
         pushToast("error", data.error || t.dashboard.webhookFailed);
@@ -62,13 +70,11 @@ export function AuditOutbox() {
                   <span className="text-xs font-semibold text-slate-800">
                     {entry.actorName}
                   </span>
-                  <span className="font-mono text-xs text-slate-500 tabular-nums">
+                  <span className="font-mono text-xs text-slate-600 tabular-nums">
                     {entry.timestamp.slice(0, 16).replace("T", " ")}
                   </span>
                 </div>
-                <p className="mt-1 text-sm text-slate-700">
-                  {locale === "ro" ? entry.summaryRo : entry.summaryEn}
-                </p>
+                <p className="mt-1 text-sm text-slate-700">{entry.summaryEn}</p>
               </li>
             ))}
           </ul>
@@ -92,7 +98,7 @@ export function AuditOutbox() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="no-wrap-control rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800">
-                      {formatChannelLabel(msg.channel, locale)}
+                      {formatChannelLabel(msg.channel)}
                     </span>
                     <span className="text-xs font-medium text-slate-700">
                       {msg.recipient}
@@ -107,17 +113,13 @@ export function AuditOutbox() {
                           : "bg-amber-50 text-amber-900 border border-amber-200"
                     }`}
                   >
-                    {formatDeliveryStatus(msg.deliveryStatus, locale)}
+                    {formatDeliveryStatus(msg.deliveryStatus)}
                   </span>
                 </div>
                 <p className="mt-1.5 text-sm font-medium text-slate-900">
-                  {locale === "ro" && msg.subjectRo ? msg.subjectRo : msg.subject}
+                  {msg.subject}
                 </p>
-                <p className="mt-0.5 text-xs text-slate-600">
-                  {locale === "ro" && msg.bodyPreviewRo
-                    ? msg.bodyPreviewRo
-                    : msg.bodyPreview}
-                </p>
+                <p className="mt-0.5 text-xs text-slate-600">{msg.bodyPreview}</p>
                 <div className="mt-2">
                   <button
                     type="button"

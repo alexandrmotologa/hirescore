@@ -1,16 +1,15 @@
-import { CandidateEvaluation, Locale } from "../storage/types";
+import { CandidateEvaluation } from "../storage/types";
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 /**
- * Returns deterministic anonymized candidate label (e.g. Candidate #A / Candidat #A)
+ * Returns deterministic anonymized candidate label (e.g. Candidate #A)
  * when blind screening is active and the candidate has not yet been shortlisted/scheduled.
  */
 export function getCandidateDisplayName(
   candidate: CandidateEvaluation,
   indexInRole: number,
-  blindMode: boolean,
-  locale: Locale
+  blindMode: boolean
 ): string {
   const isRevealed =
     !blindMode ||
@@ -27,7 +26,7 @@ export function getCandidateDisplayName(
       ? ALPHABET[indexInRole]
       : `${ALPHABET[Math.floor(indexInRole / ALPHABET.length) - 1]}${ALPHABET[indexInRole % ALPHABET.length]}`;
 
-  return locale === "ro" ? `Candidat #${code}` : `Candidate #${code}`;
+  return `Candidate #${code}`;
 }
 
 export function isCandidateMasked(
@@ -71,13 +70,11 @@ export function maskBlindText(
     (match) => (match.replace(/\D/g, "").length >= 8 ? "[PHONE REDACTED]" : match)
   );
 
-  // Mask LinkedIn/GitHub personal handle URLs
   masked = masked.replace(
     /https?:\/\/(?:www\.)?(?:linkedin\.com\/in|github\.com)\/[a-zA-Z0-9._-]+/gi,
     "[PROFILE REDACTED]"
   );
 
-  // Mask candidate name parts (>= 3 chars)
   const nameTokens = candidate.fullName
     .split(/[\s-]+/)
     .map((t) => t.trim())
@@ -88,7 +85,6 @@ export function maskBlindText(
     masked = masked.replace(new RegExp(`\\b${escaped}\\b`, "gi"), "[NAME REDACTED]");
   }
 
-  // Mask location if provided
   if (candidate.location && candidate.location.trim().length >= 3) {
     const locTokens = candidate.location
       .split(/[,/]+/)
@@ -100,7 +96,6 @@ export function maskBlindText(
     }
   }
 
-  // Mask age / birth year / gender honorifics
   masked = masked.replace(
     /\b(?:age|varsta|vârsta|born|născut|nascut|dob|data nașterii)[:\s]*\d{1,4}(?:[./-]\d{1,2}[./-]\d{2,4})?/gi,
     "[AGE/DOB REDACTED]"

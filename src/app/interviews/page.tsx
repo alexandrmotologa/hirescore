@@ -19,7 +19,6 @@ import { downloadTextFile } from "@/lib/utils/download";
 export default function InterviewsPage() {
   const {
     state,
-    locale,
     t,
     pushToast,
     scheduleInterview,
@@ -32,9 +31,7 @@ export default function InterviewsPage() {
   const eligibleCandidates = useMemo(
     () =>
       state.candidates.filter(
-        (c) =>
-          c.roleId === activeRole.id &&
-          c.decision !== "reject"
+        (c) => c.roleId === activeRole.id && c.decision !== "reject"
       ),
     [state.candidates, activeRole.id]
   );
@@ -137,12 +134,12 @@ export default function InterviewsPage() {
       interview.interviewerIds.includes(i.id)
     );
     const questionsText = (cand?.interviewQuestions ?? [])
-      .map((q, idx) => `${idx + 1}. ${locale === "ro" ? q.questionRo : q.questionEn}`)
+      .map((q, idx) => `${idx + 1}. ${q.questionEn}`)
       .join("\n");
 
     const ics = buildInterviewIcs({
       uid: interview.id,
-      summary: `${locale === "ro" ? "Interviu Tehnic" : "Technical Interview"} - ${cand?.fullName ?? "Candidate"} (${locale === "ro" ? role?.titleRo : role?.title})`,
+      summary: `Technical Interview - ${cand?.fullName ?? "Candidate"} (${role?.title ?? ""})`,
       description: `Role: ${role?.title ?? ""}\nMeeting: ${interview.meetingLink}\n\nQuestions:\n${questionsText}`,
       startIso: interview.startIso,
       endIso: interview.endIso,
@@ -175,21 +172,21 @@ export default function InterviewsPage() {
   const scorecardPlain = [
     `${t.interviews.scorecardTitle}`,
     `Candidate: ${interviewCandidate?.fullName ?? "N/A"}`,
-    `Role: ${locale === "ro" ? interviewRole.titleRo : interviewRole.title}`,
+    `Role: ${interviewRole.title}`,
     `Weighted CV Score: ${interviewCandidate?.weightedScore ?? 0}/100`,
-    `Recommendation: ${formatRecommendation(recDraft, locale)}`,
+    `Recommendation: ${formatRecommendation(recDraft)}`,
     "",
     "Criteria & Ratings:",
     ...interviewRole.criteria.map((c) => {
       const ev = interviewCandidate?.criterionResults.find(
         (r) => r.criterionId === c.id
       );
-      return `- ${locale === "ro" ? c.labelRo : c.label} (Rating: ${ratingsDraft[c.id] ?? "-"}/5) | CV Quote: ${ev?.evidenceQuote ?? "N/A"}`;
+      return `- ${c.label} (Rating: ${ratingsDraft[c.id] ?? "-"}/5) | CV Quote: ${ev?.evidenceQuote ?? "N/A"}`;
     }),
     "",
     "Gap-Targeted Questions:",
     ...(interviewCandidate?.interviewQuestions ?? []).map(
-      (q, i) => `${i + 1}. ${locale === "ro" ? q.questionRo : q.questionEn}`
+      (q, i) => `${i + 1}. ${q.questionEn}`
     ),
     "",
     `Notes:\n${notesDraft || "-"}`,
@@ -198,21 +195,21 @@ export default function InterviewsPage() {
   const scorecardMarkdown = [
     `# ${t.interviews.scorecardTitle}`,
     `- **Candidate:** ${interviewCandidate?.fullName ?? "N/A"}`,
-    `- **Role:** ${locale === "ro" ? interviewRole.titleRo : interviewRole.title}`,
+    `- **Role:** ${interviewRole.title}`,
     `- **Weighted CV Score:** ${interviewCandidate?.weightedScore ?? 0}/100`,
-    `- **Recommendation:** ${formatRecommendation(recDraft, locale)}`,
+    `- **Recommendation:** ${formatRecommendation(recDraft)}`,
     "",
     "## Criteria & Ratings",
     ...interviewRole.criteria.map((c) => {
       const ev = interviewCandidate?.criterionResults.find(
         (r) => r.criterionId === c.id
       );
-      return `- **${locale === "ro" ? c.labelRo : c.label}** (${ratingsDraft[c.id] ?? "-"}/5): ${ev?.evidenceQuote ? `"${ev.evidenceQuote}"` : "_Missing in CV_"}`;
+      return `- **${c.label}** (${ratingsDraft[c.id] ?? "-"}/5): ${ev?.evidenceQuote ? `"${ev.evidenceQuote}"` : "_Missing in CV_"}`;
     }),
     "",
     "## Gap-Targeted Questions",
     ...(interviewCandidate?.interviewQuestions ?? []).map(
-      (q, i) => `${i + 1}. ${locale === "ro" ? q.questionRo : q.questionEn}`
+      (q, i) => `${i + 1}. ${q.questionEn}`
     ),
     "",
     `## Interviewer Observations\n${notesDraft || "_No notes recorded yet._"}`,
@@ -287,11 +284,11 @@ export default function InterviewsPage() {
                               {member.fullName}
                             </p>
                             <p className="text-xs text-slate-600">
-                              {locale === "ro" ? member.roleTitleRo : member.roleTitle}
+                              {member.roleTitle}
                             </p>
                           </div>
                         </div>
-                        <span className="no-wrap-control font-mono text-[11px] text-slate-500">
+                        <span className="no-wrap-control font-mono text-[11px] text-slate-600">
                           {member.busyIntervals.length} busy
                         </span>
                       </label>
@@ -425,7 +422,7 @@ export default function InterviewsPage() {
                 <p className="text-xs text-slate-600">
                   {t.interviews.excludedHolidaysLabel}:{" "}
                   {slotResult.excludedHolidays
-                    .map((h) => `${h.date} (${locale === "ro" ? h.nameRo : h.nameEn})`)
+                    .map((h) => `${h.date} (${h.nameEn})`)
                     .join(", ")}
                 </p>
               )}
@@ -502,8 +499,7 @@ export default function InterviewsPage() {
                   {t.interviews.scorecardTitle}
                 </h2>
                 <p className="mt-1 text-sm text-slate-700">
-                  {interviewCandidate?.fullName ?? "Candidate"} ·{" "}
-                  {locale === "ro" ? interviewRole.titleRo : interviewRole.title}
+                  {interviewCandidate?.fullName ?? "Candidate"} · {interviewRole.title}
                 </p>
               </div>
               <div className="text-right font-mono text-xs text-slate-600 tabular-nums">
@@ -534,7 +530,7 @@ export default function InterviewsPage() {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-sm font-semibold text-slate-900">
-                        {locale === "ro" ? criterion.labelRo : criterion.label}
+                        {criterion.label}
                       </span>
                       <div className="no-print flex items-center gap-1">
                         {[1, 2, 3, 4, 5].map((score) => (
@@ -554,10 +550,7 @@ export default function InterviewsPage() {
                             }`}
                           >
                             {score}
-                            <span className="sr-only">
-                              {" "}
-                              / 5 {locale === "ro" ? criterion.labelRo : criterion.label}
-                            </span>
+                            <span className="sr-only"> / 5 {criterion.label}</span>
                           </button>
                         ))}
                       </div>
@@ -580,9 +573,7 @@ export default function InterviewsPage() {
                 </h3>
                 <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-slate-800">
                   {interviewCandidate.interviewQuestions.map((q) => (
-                    <li key={q.id}>
-                      {locale === "ro" ? q.questionRo : q.questionEn}
-                    </li>
+                    <li key={q.id}>{q.questionEn}</li>
                   ))}
                 </ol>
               </div>
@@ -625,16 +616,12 @@ export default function InterviewsPage() {
                     }
                     className="mt-1 w-full rounded-lg border border-slate-500 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#0369A1] focus:outline-none"
                   >
-                    <option value="pending">
-                      {formatRecommendation("pending", locale)}
-                    </option>
+                    <option value="pending">{formatRecommendation("pending")}</option>
                     <option value="strong_hire">
-                      {formatRecommendation("strong_hire", locale)}
+                      {formatRecommendation("strong_hire")}
                     </option>
-                    <option value="hire">{formatRecommendation("hire", locale)}</option>
-                    <option value="no_hire">
-                      {formatRecommendation("no_hire", locale)}
-                    </option>
+                    <option value="hire">{formatRecommendation("hire")}</option>
+                    <option value="no_hire">{formatRecommendation("no_hire")}</option>
                   </select>
                 </div>
 

@@ -1,12 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
+import { RotateCcw, X } from "lucide-react";
 import { useEscapeClose } from "@/lib/hooks/useEscapeClose";
 import { useHiringStore } from "@/lib/storage/store";
 
 function SettingsModalContent({ onClose }: { onClose: () => void }) {
-  const { state, t, updatePolicy, pushToast } = useHiringStore();
+  const {
+    state,
+    workspaceId,
+    t,
+    updatePolicy,
+    restoreSampleWorkspace,
+    pushToast,
+  } = useHiringStore();
   const [passScoreThreshold, setPassScoreThreshold] = useState(
     state.policy.passScoreThreshold
   );
@@ -18,6 +25,7 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
   );
   const [webhookUrl, setWebhookUrl] = useState(state.policy.webhookUrl);
   const [errorMsg, setErrorMsg] = useState("");
+  const [restoring, setRestoring] = useState(false);
 
   function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -53,6 +61,16 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
     });
     pushToast("success", t.settings.savedToast);
     onClose();
+  }
+
+  async function handleRestore() {
+    setRestoring(true);
+    try {
+      await restoreSampleWorkspace();
+      onClose();
+    } finally {
+      setRestoring(false);
+    }
   }
 
   return (
@@ -166,20 +184,37 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-4">
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+            <span>{t.settings.sessionWorkspaceLabel}</span>
+            <span className="font-mono font-medium text-slate-800">{workspaceId}</span>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4">
             <button
               type="button"
-              onClick={onClose}
-              className="no-wrap-control rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 cursor-pointer"
+              disabled={restoring}
+              onClick={() => void handleRestore()}
+              className="no-wrap-control inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
             >
-              {t.common.cancel}
+              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
+              {t.common.restoreWorkspace}
             </button>
-            <button
-              type="submit"
-              className="no-wrap-control rounded-lg bg-[#0369A1] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#075985] active:scale-[0.98] cursor-pointer"
-            >
-              {t.common.save}
-            </button>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="no-wrap-control rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 cursor-pointer"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="submit"
+                className="no-wrap-control rounded-lg bg-[#0369A1] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#075985] active:scale-[0.98] cursor-pointer"
+              >
+                {t.common.save}
+              </button>
+            </div>
           </div>
         </form>
       </div>

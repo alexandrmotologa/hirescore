@@ -1,192 +1,4 @@
-export interface Dictionary {
-  appName: string;
-  tagline: string;
-  nav: {
-    commandCenter: string;
-    screening: string;
-    interviews: string;
-    roles: string;
-  };
-  common: {
-    demoGuide: string;
-    askAssistant: string;
-    settings: string;
-    resetDemo: string;
-    blindModeOn: string;
-    blindModeOff: string;
-    close: string;
-    save: string;
-    cancel: string;
-    downloadTxt: string;
-    downloadMd: string;
-    downloadCsv: string;
-    downloadIcs: string;
-    printA4: string;
-    loading: string;
-    demoResetSuccess: string;
-    activeRole: string;
-    yearsShort: string;
-    scoreOutOf100: string;
-    verifiedQuotes: string;
-    unverifiedClaims: string;
-    missingGaps: string;
-    mustHavePassed: string;
-    mustHaveFailed: string;
-    humanGateLabel: string;
-    autopilotLabel: string;
-    deterministicNotice: string;
-    rateLimitNotice: string;
-    providerErrorNotice: string;
-    liveAiNotice: string;
-  };
-  dashboard: {
-    title: string;
-    subtitle: string;
-    kpiActiveRoles: string;
-    kpiScreened: string;
-    kpiShortlisted: string;
-    kpiScheduled: string;
-    kpiMinutesSaved: string;
-    matrixTitle: string;
-    matrixSubtitle: string;
-    matrixStageHeader: string;
-    matrixAutopilotHeader: string;
-    matrixHumanHeader: string;
-    matrixRows: Array<{
-      stage: string;
-      autopilot: string;
-      human: string;
-    }>;
-    auditTitle: string;
-    outboxTitle: string;
-    sendWebhook: string;
-    webhookSent: string;
-    webhookFailed: string;
-    noAudit: string;
-    noOutbox: string;
-  };
-  screening: {
-    title: string;
-    subtitle: string;
-    intakeTitle: string;
-    intakeSubtitle: string;
-    dropzoneTitle: string;
-    dropzoneHint: string;
-    loadSamples: string;
-    pasteCvTitle: string;
-    pasteCvPlaceholder: string;
-    candidateNameLabel: string;
-    candidateNamePlaceholder: string;
-    scorePastedBtn: string;
-    leaderboardTitle: string;
-    noCandidatesTitle: string;
-    noCandidatesHint: string;
-    inspectorTitle: string;
-    cvPreviewTitle: string;
-    evidenceBreakdownTitle: string;
-    interviewQuestionsTitle: string;
-    humanDecisionTitle: string;
-    decisionNotePlaceholder: string;
-    approveBtn: string;
-    holdBtn: string;
-    rejectBtn: string;
-    scheduleInterviewCta: string;
-    blindBannerTitle: string;
-    blindBannerText: string;
-    quoteVerifiedTag: string;
-    quoteUnverifiedTag: string;
-    quoteMissingTag: string;
-    mustHaveTag: string;
-    niceToHaveTag: string;
-    uploadProgress: string;
-    scoringProgress: string;
-    samplesLoadedToast: string;
-    fileScoredToast: string;
-    decisionSavedToast: string;
-    rejectionEmailTitle: string;
-    noQuoteFound: string;
-    yearsRequired: string;
-  };
-  interviews: {
-    title: string;
-    subtitle: string;
-    selectCandidateLabel: string;
-    selectPanelLabel: string;
-    durationLabel: string;
-    startDateLabel: string;
-    findSlotsBtn: string;
-    expandWindowBtn: string;
-    suggestedSlotsTitle: string;
-    noSlotsTitle: string;
-    noSlotsHint: string;
-    bottleneckLabel: string;
-    excludedHolidaysLabel: string;
-    confirmSlotBtn: string;
-    meetingLinkLabel: string;
-    scheduledListTitle: string;
-    scorecardTitle: string;
-    scorecardNotesLabel: string;
-    scorecardNotesPlaceholder: string;
-    recommendationLabel: string;
-    saveScorecardBtn: string;
-    slotConfirmedToast: string;
-    scorecardSavedToast: string;
-    icsDownloadedToast: string;
-    noShortlistedHint: string;
-  };
-  roles: {
-    title: string;
-    subtitle: string;
-    createRoleBtn: string;
-    roleTitleEn: string;
-    roleTitleRo: string;
-    departmentLabel: string;
-    locationLabel: string;
-    jdLabel: string;
-    criteriaTitle: string;
-    addCriterionBtn: string;
-    criterionLabelEn: string;
-    criterionLabelRo: string;
-    categoryLabel: string;
-    weightLabel: string;
-    minYearsLabel: string;
-    keywordsLabel: string;
-    saveRoleBtn: string;
-    roleSavedToast: string;
-    exportCsvBtn: string;
-    csvExportedToast: string;
-    policySummaryTitle: string;
-  };
-  settings: {
-    title: string;
-    subtitle: string;
-    passThresholdLabel: string;
-    blindDefaultLabel: string;
-    defaultDurationLabel: string;
-    webhookUrlLabel: string;
-    webhookPlaceholder: string;
-    webhookHint: string;
-    savedToast: string;
-    invalidWebhookError: string;
-  };
-  qa: {
-    title: string;
-    subtitle: string;
-    placeholder: string;
-    sendBtn: string;
-    charCount: string;
-    suggestions: string[];
-  };
-  guide: {
-    title: string;
-    subtitle: string;
-    steps: Array<{ title: string; detail: string }>;
-    ecosystemTitle: string;
-    ecosystemNote: string;
-  };
-}
-
-export const en: Dictionary = {
+export const en = {
   appName: "hirescore",
   tagline: "Evidence-Cited Screening & Interview Cockpit",
   nav: {
@@ -196,10 +8,8 @@ export const en: Dictionary = {
     roles: "Roles & Rubrics",
   },
   common: {
-    demoGuide: "Demo Guide",
-    askAssistant: "Hiring Assistant",
     settings: "Policy Settings",
-    resetDemo: "Reset Demo",
+    restoreWorkspace: "Restore Sample Pipeline",
     blindModeOn: "Blind Screening: ON",
     blindModeOff: "Blind Screening: OFF",
     close: "Close",
@@ -211,7 +21,7 @@ export const en: Dictionary = {
     downloadIcs: "Download .ICS",
     printA4: "Print A4 Scorecard",
     loading: "Processing...",
-    demoResetSuccess: "Workspace reset to realistic baseline roles and sample pipeline.",
+    workspaceRestoredSuccess: "Workspace restored to baseline roles and sample pipeline.",
     activeRole: "Active Role",
     yearsShort: "yrs",
     scoreOutOf100: "Weighted Score",
@@ -243,7 +53,7 @@ export const en: Dictionary = {
     matrixRows: [
       {
         stage: "Multi-CV Parsing & Scoring",
-        autopilot: "Extracts PDF/DOCX/TXT up to 20k chars and matches rubric criteria to exact CV quotes.",
+        autopilot: "Extracts PDF/DOCX/TXT up to 20k chars across EN/RO/RU and matches rubric criteria to exact CV quotes.",
         human: "Defines criterion weights, sets Must-Have knock-outs, and reviews unverified claims.",
       },
       {
@@ -267,7 +77,7 @@ export const en: Dictionary = {
   },
   screening: {
     title: "Multi-CV Intake & Evidence Workbench",
-    subtitle: "Upload real PDF, DOCX, TXT, or MD resumes (up to 4 MB and 20,000 characters) or run realistic sample CVs to inspect verbatim evidence.",
+    subtitle: "Upload real PDF, DOCX, TXT, or MD resumes (up to 4 MB and 20,000 characters across EN, RO, or RU) or run realistic sample CVs to inspect verbatim evidence.",
     intakeTitle: "Clean CV Intake",
     intakeSubtitle: "Choose a target role above, then drop multiple CVs or load realistic sample CVs across English, Romanian, and Russian.",
     dropzoneTitle: "Drop PDF, DOCX, TXT, or MD CVs here",
@@ -338,15 +148,13 @@ export const en: Dictionary = {
     title: "Job Rubrics, Bias Guard & CSV Export",
     subtitle: "Configure Must-Have knock-out criteria, weighted Nice-to-Have skills, and export candidate screening evaluations to RFC-4180 CSV.",
     createRoleBtn: "New Role Rubric",
-    roleTitleEn: "Role Title (EN)",
-    roleTitleRo: "Role Title (RO)",
+    roleTitleEn: "Role Title",
     departmentLabel: "Department",
     locationLabel: "Location",
     jdLabel: "Job Description",
     criteriaTitle: "Weighted Rubric Criteria",
     addCriterionBtn: "Add Criterion",
-    criterionLabelEn: "Criterion Label (EN)",
-    criterionLabelRo: "Criterion Label (RO)",
+    criterionLabelEn: "Criterion Label",
     categoryLabel: "Category",
     weightLabel: "Weight (1-10)",
     minYearsLabel: "Min Years (optional)",
@@ -368,38 +176,8 @@ export const en: Dictionary = {
     webhookHint: "Localhost, private IPv4/IPv6 ranges, and cloud metadata endpoints are blocked automatically.",
     savedToast: "Policy settings saved.",
     invalidWebhookError: "Webhook URL failed SSRF security validation.",
-  },
-  qa: {
-    title: "Pre-Hire Assistant",
-    subtitle: "Ask about rubric weights, verified CV quotes, blind mode, or interview slots (max 500 chars).",
-    placeholder: "e.g. Who passed all must-have criteria for this role?",
-    sendBtn: "Ask",
-    charCount: "chars",
-    suggestions: [
-      "Who is the top candidate for the active role?",
-      "Are there any unverified claims flagged in CVs?",
-      "How does Blind Screening protect against bias?",
-      "How many interview slots are scheduled?",
-    ],
-  },
-  guide: {
-    title: "90-Second Demo Walkthrough",
-    subtitle: "Step-by-step verification of evidence-grounded screening and scheduling.",
-    steps: [
-      {
-        title: "1. Multi-CV Intake & Quote Verification",
-        detail: "Open Screening, click Load Sample CVs (or upload real PDF/DOCX/TXT files), and click any criterion to jump directly to the highlighted verbatim quote inside the CV.",
-      },
-      {
-        title: "2. Blind Screening Toggle",
-        detail: "Toggle Blind Screening ON in the top bar to mask candidate names, emails, phones, profile handles, and location cues until shortlist approval.",
-      },
-      {
-        title: "3. Gap-Targeted Questions & Slot Finder",
-        detail: "Approve a candidate for interview, then switch to Interviews to find conflict-free 45/60-min slots excluding Moldova holidays and export RFC-5545 .ICS + A4 Scorecard.",
-      },
-    ],
-    ecosystemTitle: "Ecosystem Separation (0% Overlap)",
-    ecosystemNote: "hirescore handles pre-hire JD screening, evidence verification, and interview scheduling. Once a candidate is hired, onboarding, leave tracking, and offboarding move to hr-autopilot.",
+    sessionWorkspaceLabel: "Browser Session Workspace",
   },
 };
+
+export type Dictionary = typeof en;

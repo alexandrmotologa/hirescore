@@ -85,7 +85,7 @@ $$\text{RawScore}(R, J) = 100 \cdot \frac{\sum_{i=1}^{k} w_i \cdot e_i}{\sum_{i=
 
 ### 3.2 Blind Screening Anti-Bias Mode
 When Blind Screening is active:
-- Candidate display names are replaced with deterministic anonymized identifiers (`Candidate #A`, `Candidate #B` in EN; `Candidat #A`, `Candidat #B` in RO).
+- Candidate display names are replaced with deterministic anonymized identifiers (`Candidate #A`, `Candidate #B`, ...).
 - Personal identifiers inside the Evidence Inspector (emails, phone numbers, LinkedIn/GitHub profile slugs, date of birth / age markers, gendered honorifics, and street/city address cues) are masked before rendering until the hiring lead approves advancing the candidate to an interview or disables Blind Screening.
 
 ### 3.3 Interview Slot Conflict and Fairness Engine
@@ -96,10 +96,9 @@ Given selected interviewers $I = \{m_1, m_2, \dots\}$ with busy intervals stored
 - Generates RFC-5545 compliant `.ics` calendar invites (`CRLF` line endings, 75-octet line folding, escaped text delimiters, UTC timestamps) upon human shortlist approval.
 
 ### 3.4 Security, Validation and Cost Guardrails
-- CV upload bounds: multi-file upload capped at `4 MB` per file (PDF, DOCX, TXT, MD), up to 10 files per batch, extracted text capped at `20,000` characters. Scanned image PDFs yielding fewer than 20 readable characters fail fast with an explicit localized error.
+- CV upload bounds: multi-file upload capped at `4 MB` per file (PDF, DOCX, TXT, MD), up to 10 files per batch, extracted text capped at `20,000` characters. Scanned image PDFs yielding fewer than 20 readable characters fail fast with an explicit error.
 - JD bounds: Job Description text capped at `12,000` characters; custom rubrics capped at `25` criteria.
-- Q&A scope guard: the Hiring Assistant drawer (`/api/ai/qa`) enforces a `500`-character input limit and a pre-LLM domain guard (`evaluateHiringQuestionScope`) rejecting coding trivia, general chat, offboarding/payroll questions (outside pre-hire scope), and prompt-injection strings before touching LLM quota.
-- Per-IP burst and daily cap: rate limiting via Supabase (`hirescore_rate_limits`) with `5` requests per 2-minute window, `25` requests per day per hashed IP, and `120` requests per day global cap, falling back cleanly to deterministic scoring with localized toast notifications when exhausted.
+- Per-IP burst and daily cap: rate limiting via Supabase (`hirescore_rate_limits`) with `5` requests per 2-minute window, `25` requests per day per hashed IP, and `120` requests per day global cap, falling back cleanly to deterministic scoring with toast notifications when exhausted.
 - Anti-SSRF webhook guard: outbound webhooks validate URL syntax, block embedded credentials, block localhost/internal hostnames, and reject private, loopback, link-local, multicast, and integer-obfuscated IPv4/IPv6 ranges.
 
 ## 4. Core Workflows, Human Gates and UI Routes
@@ -111,17 +110,18 @@ Given selected interviewers $I = \{m_1, m_2, \dots\}$ with busy intervals stored
 2. `/screening` (Multi-CV Intake and Evidence Workbench):
    - Select or edit a Job Description (2 realistic presets: Senior Full-Stack TypeScript Engineer and Performance Marketing Specialist, plus custom JD and rubric weight editor).
    - Clean initial intake zone (`Load Sample CVs` or real `Upload PDF/DOCX/TXT` multi-file dropzone).
-   - Candidate Leaderboard (ranked by Must-Have compliance first, then weighted score) + Evidence Inspector displaying criterion tiers, exact highlighted verbatim CV excerpts with character offset highlighting, detected gaps, and gap-targeted technical interview questions.
-   - Blind Screening toggle + Human Gate actions: Approve for Interview, Hold, or Reject with localized Feedback Template.
+   - Candidate Leaderboard (ranked by Must-Have compliance first, then weighted score) + Split-Screen Evidence Inspector displaying criterion tiers, clickable verbatim CV excerpts with highlighted character offsets in the raw CV text, detected gaps, and gap-targeted technical interview questions.
+   - Blind Screening toggle + Human Gate actions: Approve for Interview, Hold, or Reject with Feedback Template.
 3. `/interviews` (Scorecard and Slot Scheduler):
    - Multi-interviewer availability timeline, conflict-free 45-min / 60-min slot finder, editable A4 printable Structured Interview Scorecard (`.txt` / `.md` / Print A4), and `.ICS` download upon confirmation.
 4. `/roles` (Job Rubrics, Bias Guard and Policy Settings):
    - Create/edit job rubrics and criterion weights, configure Blind Screening default and pass-score thresholds, and export candidate evaluations to RFC-4180 CSV.
 
-## 5. UX, Accessibility and Bilingual Polish
-- Instant Bilingual UI `[ EN | RO ]`: all navigation, labels, error states, scorecards, interview questions, email templates, and audit entries translate cleanly with zero raw keys or internal enum tokens exposed.
+## 5. UX, Accessibility and Product Authenticity
+- English-only Product UI (`EN`): clean international SaaS interface without redundant UI language-switcher clutter, while preserving native **multi-language CV ingestion (EN / RO / RU)** so verbatim evidence quotes match the candidate's original document.
+- Authentic Product Chrome: no `"2-Min Demo Guide"` drawer, no chatbot Q&A drawer, and no top-bar `"Reset Demo"` button. Each browser session starts cleanly with realistic seeded data persisted in Supabase (`workspaceId` scoped per session, with optional sample restore tucked discreetly inside Settings).
 - Responsive across `320px`, `375px`, `768px`, `1024px`, `1440px`, and `1920px` with zero horizontal overflow and `white-space: nowrap; flex-shrink: 0` on all buttons, tabs, and status badges.
-- Escape key and backdrop click close on all drawers and modals; WCAG 2.1 AA contrast and keyboard focus compliance.
+- Escape key and backdrop click close on all modals; WCAG 2.1 AA contrast and keyboard focus compliance.
 - Clean Settings Modal stacking policy thresholds and webhook URL in a single column without form clutter.
 
 ## 6. Directory Structure and Persistence
@@ -140,16 +140,14 @@ B:\workgit\hirescore\
 │   │       ├── webhooks/dispatch/route.ts
 │   │       └── ai/
 │   │           ├── parse-cv-file/route.ts   # PDF/DOCX/TXT extraction (<= 20k chars)
-│   │           ├── score-candidate/route.ts # Evidence-cited rubric evaluation
-│   │           └── qa/route.ts              # Scope-guarded Hiring Q&A (<= 500 chars)
+│   │           └── score-candidate/route.ts # Evidence-cited rubric evaluation
 │   ├── components/
-│   │   ├── layout/                          # AppShell, SettingsModal, DemoGuideDrawer, QaDrawer
+│   │   ├── layout/                          # AppShell, SettingsModal
 │   │   └── shared/                          # HitlBadge, ActionLoader, PrintableDoc, AuditOutbox
 │   └── lib/
 │       ├── ai/                              # client.ts, fallback.ts, rate-limit.ts, request-config.ts
-│       ├── domain/                          # rubric.ts, quote-verifier.ts, scheduler.ts, qa-assistant.ts, blind.ts
+│       ├── domain/                          # rubric.ts, quote-verifier.ts, scheduler.ts, blind.ts
 │       ├── data/seed.ts                     # Realistic multi-role candidate & interviewer seed
-│       ├── i18n/                            # en.ts, ro.ts, labels.ts
 │       ├── storage/                         # types.ts, supabase-server.ts, postgres-adapter.ts, local-store.ts, store.tsx
 │       └── utils/                           # download.ts, security.ts
 ├── docs/
@@ -169,15 +167,15 @@ B:\workgit\hirescore\
 
 1. Phase 1: Domain Engine and Quote Verifier (`src/lib/domain/`, `src/lib/storage/types.ts`)
    - Zod schemas (`JobRole`, `RubricCriterion`, `CandidateEvaluation`, `InterviewSlot`, `HiringState`).
-   - `rubric.ts`, `quote-verifier.ts`, `blind.ts`, `scheduler.ts`, `qa-assistant.ts`.
+   - `rubric.ts`, `quote-verifier.ts`, `blind.ts`, `scheduler.ts`.
    - Vitest unit tests covering rubric edge cases, ungrounded-quote rejection, blind masking, and slot conflicts.
 2. Phase 2: Dual AI Engine and Security Guardrails (`src/lib/ai/`, `src/app/api/`)
    - `unpdf` and `mammoth` multi-CV extractor (`/api/ai/parse-cv-file`) up to 20,000 characters.
    - Multi-provider LLM + deterministic EN/RO/RU fallback scorer (`/api/ai/score-candidate`).
-   - Per-IP rate limiting, anti-SSRF webhook dispatch, and Q&A scope guard (`/api/ai/qa`).
-3. Phase 3: Persistence and Bilingual UI (`src/lib/storage/`, `src/lib/i18n/`, `src/app/`)
-   - Isolated Supabase Postgres schema (`hirescore_*` + `hirescore_internal`) + `localStorage` fallback + `Reset Demo`.
-   - All 4 pages with `ActionLoader`, floating toasts, blind screening toggle, printable A4 scorecard, `.ics` export, and CSV export.
+   - Per-IP rate limiting and anti-SSRF webhook dispatch.
+3. Phase 3: Persistence and Product UI (`src/lib/storage/`, `src/app/`)
+   - Isolated Supabase Postgres schema (`hirescore_*` + `hirescore_internal`) with per-session workspace state + `localStorage` fallback.
+   - All 4 pages with `ActionLoader`, floating toasts, blind screening toggle, split-screen verbatim quote highlighter, printable A4 scorecard, `.ics` export, and CSV export.
 4. Phase 4: Audit, Verification and Live Deployment
    - Pass `vitest run`, `tsc --noEmit`, `eslint .`, `next build`.
    - Run responsive and `accesslumens` WCAG AA audit (`0 Critical / 0 Serious`) across mobile and desktop viewports.

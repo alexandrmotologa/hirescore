@@ -1,11 +1,6 @@
 import { z } from "zod";
 import { enforceEvidenceGrounding } from "../domain/quote-verifier";
 import {
-  answerHiringQuestionDeterministic,
-  buildOutOfScopeQaResponse,
-  evaluateHiringQuestionScope,
-} from "../domain/qa-assistant";
-import {
   buildGapTargetedQuestions,
   computeWeightedRubricScore,
 } from "../domain/rubric";
@@ -15,9 +10,7 @@ import {
   AiProviderChoice,
   CandidateEvaluation,
   EvidenceTierSchema,
-  HiringState,
   JobRole,
-  Locale,
   ParsedCvProfile,
 } from "../storage/types";
 import {
@@ -358,102 +351,6 @@ export async function scoreCandidateWithAi(params: {
         fileName,
         profile: baseProfile,
       }),
-      engineUsed: "deterministic-fallback",
-      noticeReason: "provider_error",
-      rateLimit,
-    };
-  }
-}
-
-const QaAnswerSchema = z.object({
-  answer: z.string().min(3).max(1200),
-});
-
-export async function answerHiringQuestionWithAi(params: {
-  question: string;
-  state: HiringState;
-  locale: Locale;
-  config?: AiRuntimeConfig;
-}): Promise<{
-  answer: string;
-  engineUsed: AiEngineUsed;
-  noticeReason: AiNoticeReason;
-  rateLimit?: RateLimitInfo;
-}> {
-  const { question, state, locale, config } = params;
-  const scope = evaluateHiringQuestionScope(question);
-  if (!scope.allowed) {
-    return {
-      answer: buildOutOfScopeQaResponse(locale, scope.reason),
-      engineUsed: "deterministic-fallback",
-      noticeReason: "out_of_scope",
-    };
-  }
-
-  const resolved = resolveProvider(config);
-  if (!resolved) {
-    return {
-      answer: answerHiringQuestionDeterministic(question, state, locale),
-      engineUsed: "deterministic-fallback",
-      noticeReason: "no_key",
-    };
-  }
-
-  let rateLimit: RateLimitInfo | undefined;
-  if (resolved.usingServerKey && config?.clientIpHash) {
-    rateLimit = await consumeAiRateLimit(config.clientIpHash);
-    if (!rateLimit.allowed) {
-      return {
-        answer: answerHiringQuestionDeterministic(question, state, locale),
-        engineUsed: "deterministic-fallback",
-        noticeReason: "rate_limited",
-        rateLimit,
-      };
-    }
-  }
-
-  const activeRole =
-    state.roles.find((r) => r.id === state.selectedRoleId) ?? state.roles[0];
-  const roleCandidates = state.candidates.filter(
-    (c) => !activeRole || c.roleId === activeRole.id
-  );
-
-  const systemPrompt = `You are the hirescore pre-hire recruitment assistant. Answer concisely in ${
-    locale === "ro" ? "Romanian" : "English"
-  } using ONLY the supplied workspace summary. Respect blind mode: if blindMode is true, never reveal unshortlisted candidate names. Return JSON {"answer": "..."}.`;
-
-  const userPrompt = JSON.stringify({
-    question,
-    blindMode: state.blindMode,
-    activeRole: activeRole?.title ?? "",
-    candidates: roleCandidates.map((c, idx) => ({
-      label:
-        state.blindMode && c.decision !== "shortlist" && c.status !== "INTERVIEW_SCHEDULED"
-          ? `Candidate #${String.fromCharCode(65 + idx)}`
-          : c.fullName,
-      score: c.weightedScore,
-      mustHavePassed: c.mustHavePassed,
-      status: c.status,
-      unverifiedClaims: c.criterionResults.filter(
-        (r) => r.verificationStatus === "unverified_claim"
-      ).length,
-    })),
-    interviewersCount: state.interviewers.length,
-    scheduledInterviewsCount: state.scheduledInterviews.length,
-  });
-
-  try {
-    const raw = await callProviderJson(resolved, systemPrompt, userPrompt);
-    const parsed = QaAnswerSchema.parse(extractJsonBlock(raw));
-    return {
-      answer: parsed.answer,
-      engineUsed: resolved.engine,
-      noticeReason: "none",
-      rateLimit,
-    };
-  } catch {
-    return {
-      answer: answerHiringQuestionDeterministic(question, state, locale),
       engineUsed: "deterministic-fallback",
       noticeReason: "provider_error",
       rateLimit,

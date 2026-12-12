@@ -11,7 +11,7 @@ import {
   ScheduledInterview,
 } from "./types";
 
-const STORAGE_KEY = "hirescore_state_v1";
+const STORAGE_KEY_PREFIX = "hirescore_state_v1";
 
 export interface HiringDataStore {
   loadState(): Promise<HiringState>;
@@ -20,21 +20,27 @@ export interface HiringDataStore {
 }
 
 export class LocalDemoStore implements HiringDataStore {
+  private readonly storageKey: string;
+
+  constructor(workspaceId = "default") {
+    this.storageKey = `${STORAGE_KEY_PREFIX}:${workspaceId}`;
+  }
+
   async loadState(): Promise<HiringState> {
     if (typeof window === "undefined") {
       return createSeedState();
     }
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
+      const raw = window.localStorage.getItem(this.storageKey);
       if (!raw) {
         const seed = createSeedState();
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+        window.localStorage.setItem(this.storageKey, JSON.stringify(seed));
         return seed;
       }
       const parsed = HiringStateSchema.safeParse(JSON.parse(raw));
       if (!parsed.success) {
         const seed = createSeedState();
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+        window.localStorage.setItem(this.storageKey, JSON.stringify(seed));
         return seed;
       }
       return parsed.data;
@@ -46,7 +52,7 @@ export class LocalDemoStore implements HiringDataStore {
   async saveState(state: HiringState): Promise<void> {
     if (typeof window === "undefined") return;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      window.localStorage.setItem(this.storageKey, JSON.stringify(state));
     } catch {
       // Ignore quota errors in restricted browsing contexts
     }

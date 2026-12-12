@@ -1,9 +1,7 @@
-import { Locale } from "../storage/types";
-import { Dictionary, en } from "./en";
-import { ro } from "./ro";
+import { en, Dictionary } from "./en";
 
 export type { Dictionary };
 
-export function getDictionary(locale: Locale): Dictionary {
-  return locale === "ro" ? ro : en;
+export function getDictionary(): Dictionary {
+  return en;
 }

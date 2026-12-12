@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { createSeedState } from "../data/seed";
@@ -26,10 +27,28 @@ import {
   CompanyPolicy,
   HiringState,
   JobRole,
-  Locale,
   OutboxMessage,
   ScheduledInterview,
 } from "./types";
+
+const WORKSPACE_SESSION_KEY = "hirescore_workspace_id_v1";
+
+function resolveBrowserWorkspaceId(): string {
+  if (typeof window === "undefined") return "default";
+  try {
+    const existing = window.localStorage.getItem(WORKSPACE_SESSION_KEY);
+    if (existing && /^[a-zA-Z0-9_-]{4,32}$/.test(existing)) {
+      return existing;
+    }
+    const created = `ws_${Date.now().toString(36)}_${Math.random()
+      .toString(36)
+      .slice(2, 8)}`;
+    window.localStorage.setItem(WORKSPACE_SESSION_KEY, created);
+    return created;
+  } catch {
+    return "default";
+  }
+}
 
 export interface ToastNotice {
   id: string;
@@ -39,13 +58,12 @@ export interface ToastNotice {
 
 interface HiringStoreContextValue {
   state: HiringState;
+  workspaceId: string;
   loaded: boolean;
-  locale: Locale;
   t: Dictionary;
   toasts: ToastNotice[];
   pushToast: (tone: ToastNotice["tone"], message: string) => void;
   dismissToast: (id: string) => void;
-  setLocale: (locale: Locale) => void;
   setSelectedRoleId: (roleId: string) => void;
   toggleBlindMode: () => void;
   addCandidateEvaluation: (
@@ -80,30 +98,42 @@ interface HiringStoreContextValue {
   ) => void;
   upsertRole: (role: JobRole) => void;
   updatePolicy: (policy: CompanyPolicy) => void;
-  markOutboxStatus: (outboxId: string, status: OutboxMessage["deliveryStatus"]) => void;
-  resetDemo: () => Promise<void>;
+  markOutboxStatus: (
+    outboxId: string,
+    status: OutboxMessage["deliveryStatus"]
+  ) => void;
+  restoreSampleWorkspace: () => Promise<void>;
 }
 
 const HiringStoreContext = createContext<HiringStoreContextValue | null>(null);
 
-export function HiringStoreProvider({ children }: { children: React.ReactNode }) {
-  const store = useMemo(() => new PostgresStore("default"), []);
-
+export function HiringStoreProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const storeRef = useRef<PostgresStore | null>(null);
+  const [workspaceId, setWorkspaceId] = useState<string>("default");
   const [state, setState] = useState<HiringState>(() => createSeedState());
   const [loaded, setLoaded] = useState(false);
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
 
   useEffect(() => {
     let active = true;
-    store.loadState().then((initial) => {
+    const wsId = resolveBrowserWorkspaceId();
+    const adapter = new PostgresStore(wsId);
+    storeRef.current = adapter;
+
+    adapter.loadState().then((initial) => {
       if (!active) return;
+      setWorkspaceId(wsId);
       setState(initial);
       setLoaded(true);
     });
     return () => {
       active = false;
     };
-  }, [store]);
+  }, []);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
@@ -120,19 +150,15 @@ export function HiringStoreProvider({ children }: { children: React.ReactNode })
     [dismissToast]
   );
 
-  const commitState = useCallback((updater: (prev: HiringState) => HiringState) => {
-    setState((prev) => {
-      const next = updater(prev);
-      void store.saveState(next);
-      return next;
-    });
-  }, [store]);
-
-  const setLocale = useCallback(
-    (locale: Locale) => {
-      commitState((prev) => ({ ...prev, locale }));
+  const commitState = useCallback(
+    (updater: (prev: HiringState) => HiringState) => {
+      setState((prev) => {
+        const next = updater(prev);
+        void storeRef.current?.saveState(next);
+        return next;
+      });
     },
-    [commitState]
+    []
   );
 
   const setSelectedRoleId = useCallback(
@@ -234,25 +260,25 @@ export function HiringStoreProvider({ children }: { children: React.ReactNode })
     [commitState]
   );
 
-  const resetDemo = useCallback(async () => {
-    const fresh = await store.resetState();
+  const restoreSampleWorkspace = useCallback(async () => {
+    const adapter = storeRef.current ?? new PostgresStore(workspaceId);
+    const fresh = await adapter.resetState();
     setState(fresh);
-    const dict = getDictionary(fresh.locale);
-    pushToast("info", dict.common.demoResetSuccess);
-  }, [pushToast, store]);
+    const dict = getDictionary();
+    pushToast("info", dict.common.workspaceRestoredSuccess);
+  }, [pushToast, workspaceId]);
 
-  const t = useMemo(() => getDictionary(state.locale), [state.locale]);
+  const t = useMemo(() => getDictionary(), []);
 
   const value = useMemo<HiringStoreContextValue>(
     () => ({
       state,
+      workspaceId,
       loaded,
-      locale: state.locale,
       t,
       toasts,
       pushToast,
       dismissToast,
-      setLocale,
       setSelectedRoleId,
       toggleBlindMode,
       addCandidateEvaluation,
@@ -262,16 +288,16 @@ export function HiringStoreProvider({ children }: { children: React.ReactNode })
       upsertRole,
       updatePolicy,
       markOutboxStatus,
-      resetDemo,
+      restoreSampleWorkspace,
     }),
     [
       state,
+      workspaceId,
       loaded,
       t,
       toasts,
       pushToast,
       dismissToast,
-      setLocale,
       setSelectedRoleId,
       toggleBlindMode,
       addCandidateEvaluation,
@@ -281,7 +307,7 @@ export function HiringStoreProvider({ children }: { children: React.ReactNode })
       upsertRole,
       updatePolicy,
       markOutboxStatus,
-      resetDemo,
+      restoreSampleWorkspace,
     ]
   );
 

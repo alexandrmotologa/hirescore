@@ -4,113 +4,92 @@ import {
   CandidateStatus,
   CriterionCategory,
   EvidenceTier,
-  Locale,
   OutboxMessage,
   ScheduledInterview,
   VerificationStatus,
 } from "../storage/types";
 
-export function formatCandidateStatus(
-  status: CandidateStatus,
-  locale: Locale
-): string {
-  const map: Record<CandidateStatus, { en: string; ro: string }> = {
-    READY_FOR_REVIEW: { en: "Ready for Review", ro: "Gata de Revizuire" },
-    MISSING_MUST_HAVE: { en: "Missing Must-Have", ro: "Criteriu Obligatoriu Lipsă" },
-    SHORTLISTED: { en: "Shortlisted", ro: "Pe Lista Scurtă" },
-    ON_HOLD: { en: "On Hold", ro: "În Așteptare" },
-    REJECTED: { en: "Rejected", ro: "Respins" },
-    INTERVIEW_SCHEDULED: { en: "Interview Scheduled", ro: "Interviu Programat" },
+export function formatCandidateStatus(status: CandidateStatus): string {
+  const map: Record<CandidateStatus, string> = {
+    READY_FOR_REVIEW: "Ready for Review",
+    MISSING_MUST_HAVE: "Missing Must-Have",
+    SHORTLISTED: "Shortlisted",
+    ON_HOLD: "On Hold",
+    REJECTED: "Rejected",
+    INTERVIEW_SCHEDULED: "Interview Scheduled",
   };
-  return map[status][locale];
+  return map[status];
 }
 
-export function formatCandidateDecision(
-  decision: CandidateDecision,
-  locale: Locale
-): string {
-  const map: Record<CandidateDecision, { en: string; ro: string }> = {
-    pending: { en: "Pending Decision", ro: "Decizie în Așteptare" },
-    shortlist: { en: "Shortlisted", ro: "Listă Scurtă" },
-    hold: { en: "On Hold", ro: "În Așteptare" },
-    reject: { en: "Rejected", ro: "Respins" },
+export function formatCandidateDecision(decision: CandidateDecision): string {
+  const map: Record<CandidateDecision, string> = {
+    pending: "Pending Decision",
+    shortlist: "Shortlisted",
+    hold: "On Hold",
+    reject: "Rejected",
   };
-  return map[decision][locale];
+  return map[decision];
 }
 
-export function formatEvidenceTier(tier: EvidenceTier, locale: Locale): string {
-  const map: Record<EvidenceTier, { en: string; ro: string }> = {
-    verified: { en: "Verified", ro: "Verificat" },
-    partial: { en: "Partial", ro: "Parțial" },
-    missing: { en: "Missing", ro: "Lipsă" },
+export function formatEvidenceTier(tier: EvidenceTier): string {
+  const map: Record<EvidenceTier, string> = {
+    verified: "Verified",
+    partial: "Partial",
+    missing: "Missing",
   };
-  return map[tier][locale];
+  return map[tier];
 }
 
-export function formatVerificationStatus(
-  status: VerificationStatus,
-  locale: Locale
-): string {
-  const map: Record<VerificationStatus, { en: string; ro: string }> = {
-    verified_quote: { en: "Exact Quote Verified", ro: "Citat Exact Verificat" },
-    unverified_claim: { en: "Unverified Claim", ro: "Afirmație Neverificată" },
-    missing: { en: "Not Evidenced", ro: "Neevidiențiat" },
+export function formatVerificationStatus(status: VerificationStatus): string {
+  const map: Record<VerificationStatus, string> = {
+    verified_quote: "Exact Quote Verified",
+    unverified_claim: "Unverified Claim",
+    missing: "Not Evidenced",
   };
-  return map[status][locale];
+  return map[status];
 }
 
-export function formatCriterionCategory(
-  cat: CriterionCategory,
-  locale: Locale
-): string {
-  if (cat === "must_have") {
-    return locale === "ro" ? "Obligatoriu" : "Must-Have";
-  }
-  return locale === "ro" ? "Opțional" : "Nice-to-Have";
+export function formatCriterionCategory(cat: CriterionCategory): string {
+  return cat === "must_have" ? "Must-Have" : "Nice-to-Have";
 }
 
 export function formatRecommendation(
-  rec: ScheduledInterview["recommendation"],
-  locale: Locale
+  rec: ScheduledInterview["recommendation"]
 ): string {
-  const map: Record<ScheduledInterview["recommendation"], { en: string; ro: string }> = {
-    pending: { en: "Pending Evaluation", ro: "Evaluare în Așteptare" },
-    strong_hire: { en: "Strong Hire", ro: "Recomandare Fermă" },
-    hire: { en: "Hire", ro: "Recomandat" },
-    no_hire: { en: "Do Not Advance", ro: "Nerecomandat" },
+  const map: Record<ScheduledInterview["recommendation"], string> = {
+    pending: "Pending Evaluation",
+    strong_hire: "Strong Hire",
+    hire: "Hire",
+    no_hire: "Do Not Advance",
   };
-  return map[rec][locale];
+  return map[rec];
 }
 
-export function formatEngineLabel(engine: AiEngineUsed, locale: Locale): string {
+export function formatEngineLabel(engine: AiEngineUsed): string {
   if (engine === "deterministic-fallback") {
-    return locale === "ro" ? "Motor Determinist EN/RO/RU" : "Deterministic EN/RO/RU";
+    return "Deterministic EN/RO/RU";
   }
   if (engine === "gemini") return "Gemini AI + Substring Guard";
   if (engine === "openai") return "OpenAI + Substring Guard";
   return "Anthropic + Substring Guard";
 }
 
-export function formatChannelLabel(
-  channel: OutboxMessage["channel"],
-  locale: Locale
-): string {
-  const map: Record<OutboxMessage["channel"], { en: string; ro: string }> = {
-    slack: { en: "Slack", ro: "Slack" },
-    email: { en: "Email", ro: "Email" },
-    webhook: { en: "Webhook", ro: "Webhook" },
+export function formatChannelLabel(channel: OutboxMessage["channel"]): string {
+  const map: Record<OutboxMessage["channel"], string> = {
+    slack: "Slack",
+    email: "Email",
+    webhook: "Webhook",
   };
-  return map[channel][locale];
+  return map[channel];
 }
 
 export function formatDeliveryStatus(
-  status: OutboxMessage["deliveryStatus"],
-  locale: Locale
+  status: OutboxMessage["deliveryStatus"]
 ): string {
-  const map: Record<OutboxMessage["deliveryStatus"], { en: string; ro: string }> = {
-    sent: { en: "Delivered", ro: "Trimis" },
-    queued: { en: "Draft Queued", ro: "În Coadă" },
-    failed: { en: "Delivery Failed", ro: "Eșuat" },
+  const map: Record<OutboxMessage["deliveryStatus"], string> = {
+    sent: "Delivered",
+    queued: "Draft Queued",
+    failed: "Delivery Failed",
   };
-  return map[status][locale];
+  return map[status];
 }
