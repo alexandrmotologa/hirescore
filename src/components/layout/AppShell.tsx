@@ -93,23 +93,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={toggleBlindMode}
-              className={`no-wrap-control hidden sm:inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
-                state.blindMode
-                  ? "border-amber-300 bg-amber-50 text-amber-900"
-                  : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              {state.blindMode ? (
-                <EyeOff className="h-3.5 w-3.5" strokeWidth={1.75} />
-              ) : (
-                <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
-              )}
-              {state.blindMode ? t.common.blindModeOn : t.common.blindModeOff}
-            </button>
-
             <div
               role="group"
               aria-label="Language switch"
@@ -141,15 +124,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <button
               type="button"
-              onClick={() => setGuideOpen(true)}
-              className="no-wrap-control hidden md:inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 cursor-pointer"
-            >
-              <BookOpen className="h-3.5 w-3.5" strokeWidth={1.75} />
-              {t.common.demoGuide}
-            </button>
-
-            <button
-              type="button"
               onClick={() => setQaOpen(true)}
               className="no-wrap-control hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[#0369A1] px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-[#075985] cursor-pointer"
             >
@@ -159,22 +133,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <button
               type="button"
+              onClick={() => void resetDemo()}
+              aria-label={t.common.resetDemo}
+              title={t.common.resetDemo}
+              className="no-wrap-control hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
+              {t.common.resetDemo}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setSettingsOpen(true)}
               aria-label={t.common.settings}
               className="no-wrap-control hidden md:inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white p-1.5 text-slate-700 transition hover:bg-slate-50 cursor-pointer"
             >
               <Settings className="h-4 w-4" strokeWidth={1.75} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void resetDemo()}
-              aria-label={t.common.resetDemo}
-              title={t.common.resetDemo}
-              className="no-wrap-control hidden xl:inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 cursor-pointer"
-            >
-              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
-              {t.common.resetDemo}
             </button>
 
             <button
@@ -192,7 +166,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {/* Role Context Sub-Bar */}
+        {/* Role Context & Screening Mode Sub-Bar */}
         <div className="border-t border-slate-200 bg-slate-50/80">
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
             <div className="flex items-center gap-2 min-w-0">
@@ -206,7 +180,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 id="active-role-select"
                 value={state.selectedRoleId}
                 onChange={(e) => setSelectedRoleId(e.target.value)}
-                className="max-w-[260px] sm:max-w-md truncate rounded-md border border-slate-500 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 focus:border-[#0369A1] focus:outline-none"
+                className="max-w-[240px] sm:max-w-md truncate rounded-md border border-slate-500 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 focus:border-[#0369A1] focus:outline-none"
               >
                 {state.roles.map((role) => (
                   <option key={role.id} value={role.id}>
@@ -216,7 +190,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </select>
             </div>
 
-            <p className="text-xs text-slate-600 truncate">{t.tagline}</p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleBlindMode}
+                className={`no-wrap-control inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
+                  state.blindMode
+                    ? "border-amber-300 bg-amber-50 text-amber-900"
+                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                {state.blindMode ? (
+                  <EyeOff className="h-3.5 w-3.5" strokeWidth={1.75} />
+                ) : (
+                  <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
+                )}
+                {state.blindMode ? t.common.blindModeOn : t.common.blindModeOff}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setGuideOpen(true)}
+                className="no-wrap-control hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-50 cursor-pointer"
+              >
+                <BookOpen className="h-3.5 w-3.5" strokeWidth={1.75} />
+                {t.common.demoGuide}
+              </button>
+            </div>
           </div>
         </div>
 
