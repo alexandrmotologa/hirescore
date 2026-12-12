@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #f5f9fc;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eaf2f8;
+  --text-primary: #0f172a;
+  --text-muted: #475569;
+  --border-hairline: #cbd5e1;
+  --accent-primary: #0369a1;
+  --accent-primary-hover: #075985;
+  --accent-verified: #15803d;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.font-mono,
+code,
+pre {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tactile button and chip non-wrapping invariant */
+.no-wrap-control {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Explicit RGB border contrast (>3:1 WCAG 1.4.11) on form controls */
+input:not([type="checkbox"]):not([type="radio"]):not(.sr-only):not(:focus),
+select:not(:focus),
+textarea:not(:focus) {
+  border-color: rgb(71, 85, 105);
+}
+
+/* Custom scrollbar aligned with ocean palette */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+}
