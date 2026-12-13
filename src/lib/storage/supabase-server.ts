@@ -173,6 +173,32 @@ interface OutboxRow {
   workflow: OutboxMessage["workflow"];
 }
 
+async function syncWorkspaceTable<T extends { id: string }>(
+  table: string,
+  encodedWs: string,
+  rows: T[]
+): Promise<void> {
+  if (rows.length > 0) {
+    await sbFetch(`${table}?on_conflict=workspace_id,id`, {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify(rows),
+    });
+
+    const quotedIds = rows
+      .map((r) => `"${r.id.replace(/"/g, '\\"')}"`)
+      .join(",");
+    await sbFetch(
+      `${table}?workspace_id=eq.${encodedWs}&id=not.in.(${encodeURIComponent(quotedIds)})`,
+      { method: "DELETE" }
+    );
+  } else {
+    await sbFetch(`${table}?workspace_id=eq.${encodedWs}`, {
+      method: "DELETE",
+    });
+  }
+}
+
 export async function saveWorkspaceToSupabase(
   rawWorkspaceId: string,
   state: HiringState
@@ -195,158 +221,122 @@ export async function saveWorkspaceToSupabase(
     }),
   });
 
-  // Replace child collections cleanly for the workspace
+  // Upsert rows first and prune removed IDs afterwards so concurrent reads never see empty collections
   const encodedWs = encodeURIComponent(workspaceId);
   await Promise.all([
-    sbFetch(`hirescore_roles?workspace_id=eq.${encodedWs}`, { method: "DELETE" }),
-    sbFetch(`hirescore_candidates?workspace_id=eq.${encodedWs}`, { method: "DELETE" }),
-    sbFetch(`hirescore_interviewers?workspace_id=eq.${encodedWs}`, { method: "DELETE" }),
-    sbFetch(`hirescore_interviews?workspace_id=eq.${encodedWs}`, { method: "DELETE" }),
-    sbFetch(`hirescore_audit_log?workspace_id=eq.${encodedWs}`, { method: "DELETE" }),
-    sbFetch(`hirescore_outbox?workspace_id=eq.${encodedWs}`, { method: "DELETE" }),
+    syncWorkspaceTable(
+      "hirescore_roles",
+      encodedWs,
+      parsed.roles.map((r, idx) => ({
+        workspace_id: workspaceId,
+        id: r.id,
+        title: r.title,
+        title_ro: r.titleRo,
+        department: r.department,
+        location: r.location,
+        jd_text: r.jdText,
+        criteria: r.criteria,
+        status: r.status,
+        sort_order: idx,
+      }))
+    ),
+    syncWorkspaceTable(
+      "hirescore_candidates",
+      encodedWs,
+      parsed.candidates.map((c, idx) => ({
+        workspace_id: workspaceId,
+        id: c.id,
+        role_id: c.roleId,
+        full_name: c.fullName,
+        email: c.email,
+        phone: c.phone,
+        location: c.location,
+        file_name: c.fileName,
+        detected_language: c.detectedLanguage,
+        raw_cv_text: c.rawCvText,
+        years_experience: c.yearsExperience,
+        weighted_score: c.weightedScore,
+        must_have_passed: c.mustHavePassed,
+        status: c.status,
+        decision: c.decision,
+        decision_note: c.decisionNote,
+        decided_by: c.decidedBy,
+        decided_at: c.decidedAt,
+        criterion_results: c.criterionResults,
+        interview_questions: c.interviewQuestions,
+        engine_used: c.engineUsed,
+        screened_at: c.screenedAt,
+        sort_order: idx,
+      }))
+    ),
+    syncWorkspaceTable(
+      "hirescore_interviewers",
+      encodedWs,
+      parsed.interviewers.map((m, idx) => ({
+        workspace_id: workspaceId,
+        id: m.id,
+        full_name: m.fullName,
+        role_title: m.roleTitle,
+        role_title_ro: m.roleTitleRo,
+        email: m.email,
+        busy_intervals: m.busyIntervals,
+        sort_order: idx,
+      }))
+    ),
+    syncWorkspaceTable(
+      "hirescore_interviews",
+      encodedWs,
+      parsed.scheduledInterviews.map((s) => ({
+        workspace_id: workspaceId,
+        id: s.id,
+        candidate_id: s.candidateId,
+        role_id: s.roleId,
+        interviewer_ids: s.interviewerIds,
+        start_iso: s.startIso,
+        end_iso: s.endIso,
+        duration_minutes: s.durationMinutes,
+        meeting_link: s.meetingLink,
+        scorecard_notes: s.scorecardNotes,
+        ratings: s.ratings,
+        recommendation: s.recommendation,
+        status: s.status,
+        created_at: s.createdAt,
+      }))
+    ),
+    syncWorkspaceTable(
+      "hirescore_audit_log",
+      encodedWs,
+      parsed.auditLog.slice(0, 60).map((a) => ({
+        workspace_id: workspaceId,
+        id: a.id,
+        timestamp: a.timestamp,
+        actor: a.actor,
+        actor_name: a.actorName,
+        workflow: a.workflow,
+        summary_en: a.summaryEn,
+        summary_ro: a.summaryRo,
+        minutes_saved: a.minutesSaved,
+      }))
+    ),
+    syncWorkspaceTable(
+      "hirescore_outbox",
+      encodedWs,
+      parsed.outbox.slice(0, 60).map((o) => ({
+        workspace_id: workspaceId,
+        id: o.id,
+        timestamp: o.timestamp,
+        channel: o.channel,
+        recipient: o.recipient,
+        subject: o.subject,
+        subject_ro: o.subjectRo ?? null,
+        body_preview: o.bodyPreview,
+        body_preview_ro: o.bodyPreviewRo ?? null,
+        payload_json: o.payloadJson,
+        delivery_status: o.deliveryStatus,
+        workflow: o.workflow,
+      }))
+    ),
   ]);
-
-  if (parsed.roles.length > 0) {
-    await sbFetch("hirescore_roles", {
-      method: "POST",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify(
-        parsed.roles.map((r, idx) => ({
-          workspace_id: workspaceId,
-          id: r.id,
-          title: r.title,
-          title_ro: r.titleRo,
-          department: r.department,
-          location: r.location,
-          jd_text: r.jdText,
-          criteria: r.criteria,
-          status: r.status,
-          sort_order: idx,
-        }))
-      ),
-    });
-  }
-
-  if (parsed.candidates.length > 0) {
-    await sbFetch("hirescore_candidates", {
-      method: "POST",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify(
-        parsed.candidates.map((c, idx) => ({
-          workspace_id: workspaceId,
-          id: c.id,
-          role_id: c.roleId,
-          full_name: c.fullName,
-          email: c.email,
-          phone: c.phone,
-          location: c.location,
-          file_name: c.fileName,
-          detected_language: c.detectedLanguage,
-          raw_cv_text: c.rawCvText,
-          years_experience: c.yearsExperience,
-          weighted_score: c.weightedScore,
-          must_have_passed: c.mustHavePassed,
-          status: c.status,
-          decision: c.decision,
-          decision_note: c.decisionNote,
-          decided_by: c.decidedBy,
-          decided_at: c.decidedAt,
-          criterion_results: c.criterionResults,
-          interview_questions: c.interviewQuestions,
-          engine_used: c.engineUsed,
-          screened_at: c.screenedAt,
-          sort_order: idx,
-        }))
-      ),
-    });
-  }
-
-  if (parsed.interviewers.length > 0) {
-    await sbFetch("hirescore_interviewers", {
-      method: "POST",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify(
-        parsed.interviewers.map((m, idx) => ({
-          workspace_id: workspaceId,
-          id: m.id,
-          full_name: m.fullName,
-          role_title: m.roleTitle,
-          role_title_ro: m.roleTitleRo,
-          email: m.email,
-          busy_intervals: m.busyIntervals,
-          sort_order: idx,
-        }))
-      ),
-    });
-  }
-
-  if (parsed.scheduledInterviews.length > 0) {
-    await sbFetch("hirescore_interviews", {
-      method: "POST",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify(
-        parsed.scheduledInterviews.map((s) => ({
-          workspace_id: workspaceId,
-          id: s.id,
-          candidate_id: s.candidateId,
-          role_id: s.roleId,
-          interviewer_ids: s.interviewerIds,
-          start_iso: s.startIso,
-          end_iso: s.endIso,
-          duration_minutes: s.durationMinutes,
-          meeting_link: s.meetingLink,
-          scorecard_notes: s.scorecardNotes,
-          ratings: s.ratings,
-          recommendation: s.recommendation,
-          status: s.status,
-          created_at: s.createdAt,
-        }))
-      ),
-    });
-  }
-
-  if (parsed.auditLog.length > 0) {
-    await sbFetch("hirescore_audit_log", {
-      method: "POST",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify(
-        parsed.auditLog.slice(0, 60).map((a) => ({
-          workspace_id: workspaceId,
-          id: a.id,
-          timestamp: a.timestamp,
-          actor: a.actor,
-          actor_name: a.actorName,
-          workflow: a.workflow,
-          summary_en: a.summaryEn,
-          summary_ro: a.summaryRo,
-          minutes_saved: a.minutesSaved,
-        }))
-      ),
-    });
-  }
-
-  if (parsed.outbox.length > 0) {
-    await sbFetch("hirescore_outbox", {
-      method: "POST",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify(
-        parsed.outbox.slice(0, 60).map((o) => ({
-          workspace_id: workspaceId,
-          id: o.id,
-          timestamp: o.timestamp,
-          channel: o.channel,
-          recipient: o.recipient,
-          subject: o.subject,
-          subject_ro: o.subjectRo ?? null,
-          body_preview: o.bodyPreview,
-          body_preview_ro: o.bodyPreviewRo ?? null,
-          payload_json: o.payloadJson,
-          delivery_status: o.deliveryStatus,
-          workflow: o.workflow,
-        }))
-      ),
-    });
-  }
 }
 
 export async function loadWorkspaceFromSupabase(
@@ -434,14 +424,17 @@ export async function loadWorkspaceFromSupabase(
       engineUsed: c.engine_used,
       screenedAt: c.screened_at,
     })),
-    interviewers: interviewers.map((m) => ({
-      id: m.id,
-      fullName: m.full_name,
-      roleTitle: m.role_title,
-      roleTitleRo: m.role_title_ro,
-      email: m.email,
-      busyIntervals: m.busy_intervals ?? [],
-    })),
+    interviewers:
+      interviewers.length > 0
+        ? interviewers.map((m) => ({
+            id: m.id,
+            fullName: m.full_name,
+            roleTitle: m.role_title,
+            roleTitleRo: m.role_title_ro,
+            email: m.email,
+            busyIntervals: m.busy_intervals ?? [],
+          }))
+        : createSeedState().interviewers,
     scheduledInterviews: interviews.map((s) => ({
       id: s.id,
       candidateId: s.candidate_id,
