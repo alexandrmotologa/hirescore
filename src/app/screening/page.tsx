@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -23,7 +23,10 @@ import {
   isCandidateMasked,
   maskBlindText,
 } from "@/lib/domain/blind";
-import { sortCandidatesLeaderboard } from "@/lib/domain/rubric";
+import {
+  meetsPassThreshold,
+  sortCandidatesLeaderboard,
+} from "@/lib/domain/rubric";
 import {
   formatCandidateStatus,
   formatCriterionCategory,
@@ -50,45 +53,37 @@ function HighlightedCvText({
   masked: boolean;
   candidate: CandidateEvaluation;
 }) {
-  if (masked) {
-    const safeText = maskBlindText(text, candidate);
-    const quote = activeCriterion?.evidenceQuote
-      ? maskBlindText(activeCriterion.evidenceQuote, candidate)
-      : null;
+  const markRef = useRef<HTMLElement>(null);
 
-    if (quote && safeText.includes(quote)) {
-      const idx = safeText.indexOf(quote);
-      return (
-        <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-slate-800">
-          {safeText.slice(0, idx)}
-          <mark className="rounded bg-amber-200 px-1 py-0.5 text-slate-950 font-semibold">
-            {quote}
-          </mark>
-          {safeText.slice(idx + quote.length)}
-        </pre>
-      );
-    }
+  useEffect(() => {
+    markRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [activeCriterion?.criterionId, candidate.id]);
 
-    return (
-      <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-slate-800">
-        {safeText}
-      </pre>
-    );
-  }
-
-  if (
+  const hasSpan =
     activeCriterion &&
     activeCriterion.matchStart !== null &&
     activeCriterion.matchEnd !== null &&
-    activeCriterion.matchEnd > activeCriterion.matchStart
-  ) {
-    const before = text.slice(0, activeCriterion.matchStart);
-    const hit = text.slice(activeCriterion.matchStart, activeCriterion.matchEnd);
-    const after = text.slice(activeCriterion.matchEnd);
+    activeCriterion.matchEnd > activeCriterion.matchStart;
+
+  if (hasSpan) {
+    const rawBefore = text.slice(0, activeCriterion.matchStart!);
+    const rawHit = text.slice(
+      activeCriterion.matchStart!,
+      activeCriterion.matchEnd!
+    );
+    const rawAfter = text.slice(activeCriterion.matchEnd!);
+
+    const before = masked ? maskBlindText(rawBefore, candidate) : rawBefore;
+    const hit = masked ? maskBlindText(rawHit, candidate) : rawHit;
+    const after = masked ? maskBlindText(rawAfter, candidate) : rawAfter;
+
     return (
       <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-slate-800">
         {before}
-        <mark className="rounded bg-amber-200 px-1 py-0.5 text-slate-950 font-semibold">
+        <mark
+          ref={markRef}
+          className="rounded bg-amber-200 px-1 py-0.5 text-slate-950 font-semibold"
+        >
           {hit}
         </mark>
         {after}
@@ -98,7 +93,7 @@ function HighlightedCvText({
 
   return (
     <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-slate-800">
-      {text}
+      {masked ? maskBlindText(text, candidate) : text}
     </pre>
   );
 }
@@ -163,7 +158,7 @@ export default function ScreeningPage() {
     rawCvText: string;
     overrideName?: string;
     overrideEmail?: string;
-  }): Promise<CandidateEvaluation | null> {
+  }): Promise<{ candidate: CandidateEvaluation; replacedExisting: boolean } | null> {
     const res = await fetch("/api/ai/score-candidate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -191,12 +186,12 @@ export default function ScreeningPage() {
       return null;
     }
 
-    const created = addCandidateEvaluation(data.evaluation);
+    const added = addCandidateEvaluation(data.evaluation);
     notifyScoringEngine(
       data.engineUsed ?? "deterministic-fallback",
       data.noticeReason ?? "none"
     );
-    return created;
+    return added;
   }
 
   async function handleFileUpload(files: FileList | null) {
@@ -228,13 +223,16 @@ export default function ScreeningPage() {
         }
 
         setBusyMessage(`${t.screening.scoringProgress} (${file.name})`);
-        const created = await scoreRawCv({
+        const added = await scoreRawCv({
           fileName: parseData.fileName ?? file.name,
           rawCvText: parseData.extractedText,
         });
-        if (created) {
-          setSelectedCandidateId(created.id);
-          pushToast("success", `${file.name}: ${t.screening.fileScoredToast}`);
+        if (added) {
+          setSelectedCandidateId(added.candidate.id);
+          pushToast(
+            "success",
+            `${file.name}: ${added.replacedExisting ? t.common.duplicateUpdatedNotice : t.screening.fileScoredToast}`
+          );
         }
       }
     } finally {
@@ -268,12 +266,13 @@ export default function ScreeningPage() {
 
       let lastCreated: CandidateEvaluation | null = null;
       for (const sample of fallbackFixtures) {
-        lastCreated = await scoreRawCv({
+        const res = await scoreRawCv({
           fileName: sample.fileName,
           rawCvText: sample.rawCvText,
           overrideName: sample.fullName,
           overrideEmail: sample.email,
         });
+        if (res) lastCreated = res.candidate;
       }
       if (lastCreated) {
         setSelectedCandidateId(lastCreated.id);
@@ -291,16 +290,21 @@ export default function ScreeningPage() {
 
     setBusyMessage(t.screening.scoringProgress);
     try {
-      const created = await scoreRawCv({
+      const added = await scoreRawCv({
         fileName: `${(pastedName.trim() || "Pasted_Candidate").replace(/\s+/g, "_")}.txt`,
         rawCvText: text,
         overrideName: pastedName.trim() || undefined,
       });
-      if (created) {
-        setSelectedCandidateId(created.id);
+      if (added) {
+        setSelectedCandidateId(added.candidate.id);
         setPastedCvText("");
         setPastedName("");
-        pushToast("success", t.screening.fileScoredToast);
+        pushToast(
+          "success",
+          added.replacedExisting
+            ? t.common.duplicateUpdatedNotice
+            : t.screening.fileScoredToast
+        );
       }
     } finally {
       setBusyMessage(null);
@@ -328,6 +332,8 @@ export default function ScreeningPage() {
   const selectedDisplayName = selectedCandidate
     ? getCandidateDisplayName(selectedCandidate, selectedIndex, state.blindMode)
     : "";
+
+  const threshold = state.policy.passScoreThreshold;
 
   return (
     <AppShell>
@@ -494,6 +500,8 @@ export default function ScreeningPage() {
                     idx,
                     state.blindMode
                   );
+                  const passesThreshold = meetsPassThreshold(cand, threshold);
+
                   return (
                     <button
                       key={cand.id}
@@ -535,6 +543,13 @@ export default function ScreeningPage() {
                             ? t.common.mustHavePassed
                             : t.common.mustHaveFailed}
                         </span>
+
+                        {cand.mustHavePassed && !passesThreshold && (
+                          <span className="no-wrap-control rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900">
+                            {t.common.belowThreshold} (&lt;{threshold}%)
+                          </span>
+                        )}
+
                         {cand.status !== "MISSING_MUST_HAVE" && (
                           <span className="no-wrap-control rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-800">
                             {formatCandidateStatus(cand.status)}
@@ -564,7 +579,20 @@ export default function ScreeningPage() {
                         {formatEngineLabel(selectedCandidate.engineUsed)}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {selectedCandidate.mustHavePassed && (
+                        <span
+                          className={`no-wrap-control rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                            meetsPassThreshold(selectedCandidate, threshold)
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                              : "border-amber-200 bg-amber-50 text-amber-900"
+                          }`}
+                        >
+                          {meetsPassThreshold(selectedCandidate, threshold)
+                            ? `${t.common.meetsThreshold} (>=${threshold}%)`
+                            : `${t.common.belowThreshold} (<${threshold}%)`}
+                        </span>
+                      )}
                       <span className="no-wrap-control rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 font-mono text-sm font-bold text-[#0369A1] tabular-nums">
                         {selectedCandidate.weightedScore.toFixed(1)} / 100
                       </span>
@@ -703,6 +731,12 @@ export default function ScreeningPage() {
                       <HitlBadge kind="human" label={t.common.humanGateLabel} />
                     </div>
 
+                    {selectedCandidate.weightedScore < threshold && (
+                      <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+                        {t.common.belowThresholdWarning}
+                      </p>
+                    )}
+
                     <label htmlFor="decision-note" className="sr-only">
                       {t.screening.humanDecisionTitle}
                     </label>
@@ -762,7 +796,7 @@ export default function ScreeningPage() {
                           {t.screening.rejectionEmailTitle}
                         </p>
                         <p className="mt-1 text-xs leading-relaxed text-slate-700">
-                          {`Hi ${selectedCandidate.fullName}, thank you for applying for ${activeRole.title}. Following our rubric review, we moved forward with candidates covering all mandatory criteria (${selectedCandidate.criterionResults.filter((c) => c.tier === "missing").map((c) => c.label).join(", ") || "current role scope"}).`}
+                          {`Hi ${selectedDisplayName}, thank you for applying for ${activeRole.title}. Following our rubric review, we moved forward with candidates covering all mandatory criteria (${selectedCandidate.criterionResults.filter((c) => c.tier === "missing").map((c) => c.label).join(", ") || "current role scope"}).`}
                         </p>
                       </div>
                     )}

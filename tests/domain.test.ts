@@ -6,6 +6,8 @@ import {
 import {
   buildGapTargetedQuestions,
   computeWeightedRubricScore,
+  meetsPassThreshold,
+  recalculateCandidateForRole,
   sortCandidatesLeaderboard,
 } from "@/lib/domain/rubric";
 import {
@@ -17,9 +19,17 @@ import {
   findConflictFreeSlots,
   getPublicHoliday,
 } from "@/lib/domain/scheduler";
-import { validatePublicWebhookUrl } from "@/lib/utils/security";
+import {
+  resolveAndVerifyPublicWebhookUrl,
+  validatePublicWebhookUrl,
+} from "@/lib/utils/security";
 import { buildCsvDocument, escapeCsvCell } from "@/lib/utils/download";
-import { createSeedState, SEED_INTERVIEWERS, SEED_ROLES } from "@/lib/data/seed";
+import {
+  createSeedState,
+  getDefaultStartDateIso,
+  SEED_INTERVIEWERS,
+  SEED_ROLES,
+} from "@/lib/data/seed";
 
 describe("quote-verifier", () => {
   it("verifies exact quotes with whitespace, Romanian diacritic, and soft-hyphen normalization", () => {
@@ -238,14 +248,46 @@ describe("interview slot finder and RFC-5545 ICS", () => {
   });
 });
 
-describe("SSRF protection and CSV escaping", () => {
-  it("rejects private/SSRF webhook targets and accepts public HTTPS endpoints", () => {
+describe("SSRF protection, pass threshold, and CSV escaping", () => {
+  it("rejects private/SSRF webhook targets and accepts public HTTPS endpoints", async () => {
     expect(validatePublicWebhookUrl("http://localhost:3000/hook").ok).toBe(false);
     expect(validatePublicWebhookUrl("http://127.0.0.1/hook").ok).toBe(false);
     expect(validatePublicWebhookUrl("http://169.254.169.254/latest/meta-data").ok).toBe(false);
     expect(validatePublicWebhookUrl("http://2130706433/admin").ok).toBe(false);
     expect(validatePublicWebhookUrl("https://user:pass@example.com/hook").ok).toBe(false);
     expect(validatePublicWebhookUrl("https://hooks.slack.com/services/T000/B000/XXXX").ok).toBe(true);
+
+    const resolvedLocal = await resolveAndVerifyPublicWebhookUrl(
+      "http://localhost:3000/hook"
+    );
+    expect(resolvedLocal.ok).toBe(false);
+  });
+
+  it("enforces passScoreThreshold alongside mustHavePassed and recalculates criteria", () => {
+    expect(meetsPassThreshold({ mustHavePassed: true, weightedScore: 72 }, 70)).toBe(true);
+    expect(meetsPassThreshold({ mustHavePassed: true, weightedScore: 68 }, 70)).toBe(false);
+    expect(meetsPassThreshold({ mustHavePassed: false, weightedScore: 90 }, 70)).toBe(false);
+
+    const seed = createSeedState();
+    const role = SEED_ROLES[0];
+    const irina = seed.candidates[1];
+    const adjustedRole = {
+      ...role,
+      criteria: role.criteria.map((c, idx) =>
+        idx === 0 ? { ...c, weight: 10 } : { ...c, weight: 1 }
+      ),
+    };
+    const recalculated = recalculateCandidateForRole(irina, adjustedRole);
+    expect(recalculated.weightedScore).not.toBe(irina.weightedScore);
+  });
+
+  it("computes next working day default interview start date excluding weekends and holidays", () => {
+    // Saturday 2026-12-12 -> Monday 2026-12-14
+    const fromSat = getDefaultStartDateIso(new Date("2026-12-12T10:00:00.000Z"));
+    expect(fromSat).toBe("2026-12-14");
+    // Wednesday 2026-08-26 -> Thursday 2026-08-27 is Moldova Independence Day -> Friday 2026-08-28
+    const beforeHoliday = getDefaultStartDateIso(new Date("2026-08-26T10:00:00.000Z"));
+    expect(beforeHoliday).toBe("2026-08-28");
   });
 
   it("escapes CSV formula injection and quotes commas properly", () => {

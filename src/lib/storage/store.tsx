@@ -71,7 +71,7 @@ interface HiringStoreContextValue {
       CandidateEvaluation,
       "id" | "decision" | "decisionNote" | "decidedBy" | "decidedAt" | "screenedAt"
     >
-  ) => CandidateEvaluation;
+  ) => { candidate: CandidateEvaluation; replacedExisting: boolean };
   decideCandidate: (params: {
     candidateId: string;
     decision: Exclude<CandidateDecision, "pending">;
@@ -86,7 +86,7 @@ interface HiringStoreContextValue {
     endIso: string;
     durationMinutes: 45 | 60;
     meetingLink: string;
-  }) => void;
+  }) => ScheduledInterview;
   updateInterviewScorecard: (
     interviewId: string,
     updates: {
@@ -179,13 +179,16 @@ export function HiringStoreProvider({
         "id" | "decision" | "decisionNote" | "decidedBy" | "decidedAt" | "screenedAt"
       >
     ) => {
-      let created: CandidateEvaluation | null = null;
+      let result: { candidate: CandidateEvaluation; replacedExisting: boolean } | null = null;
       commitState((prev) => {
-        const next = applyAddCandidateEvaluation(prev, payload);
-        created = next.candidates[0];
-        return next;
+        const applied = applyAddCandidateEvaluation(prev, payload);
+        result = {
+          candidate: applied.state.candidates[0],
+          replacedExisting: applied.replacedExisting,
+        };
+        return applied.state;
       });
-      return created!;
+      return result!;
     },
     [commitState]
   );
@@ -212,7 +215,13 @@ export function HiringStoreProvider({
       durationMinutes: 45 | 60;
       meetingLink: string;
     }) => {
-      commitState((prev) => applyScheduleInterview(prev, params));
+      let created: ScheduledInterview | null = null;
+      commitState((prev) => {
+        const next = applyScheduleInterview(prev, params);
+        created = next.scheduledInterviews[0];
+        return next;
+      });
+      return created!;
     },
     [commitState]
   );

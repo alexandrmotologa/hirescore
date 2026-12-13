@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  extractYearsExperience,
   parseCvProfileDeterministic,
   scoreCandidateDeterministic,
 } from "@/lib/ai/fallback";
@@ -9,6 +10,7 @@ import {
   applyAddCandidateEvaluation,
   applyCandidateDecision,
   applyScheduleInterview,
+  applyUpsertRole,
 } from "@/lib/storage/local-store";
 
 describe("deterministic multilingual CV parser and scorer", () => {
@@ -89,7 +91,11 @@ describe("rate limiting and state mutations", () => {
       fileName: SAMPLE_CV_FIXTURES[2].fileName,
     });
 
-    const added = applyAddCandidateEvaluation(seed, andreiEval);
+    const { state: added, replacedExisting } = applyAddCandidateEvaluation(
+      seed,
+      andreiEval
+    );
+    expect(replacedExisting).toBe(false);
     expect(added.candidates.length).toBe(seed.candidates.length + 1);
 
     const newCandId = added.candidates[0].id;
@@ -114,5 +120,50 @@ describe("rate limiting and state mutations", () => {
     expect(scheduled.scheduledInterviews.length).toBe(
       seed.scheduledInterviews.length + 1
     );
+  });
+
+  it("deduplicates re-uploaded CVs per role and recalculates scores on rubric updates", () => {
+    const seed = createSeedState();
+    const firstEval = scoreCandidateDeterministic({
+      role: SEED_ROLES[0],
+      rawCvText: SAMPLE_CV_FIXTURES[0].rawCvText,
+      fileName: SAMPLE_CV_FIXTURES[0].fileName,
+    });
+    const deduped = applyAddCandidateEvaluation(seed, firstEval);
+    expect(deduped.replacedExisting).toBe(true);
+    expect(deduped.state.candidates.length).toBe(seed.candidates.length);
+
+    const updatedRole = {
+      ...SEED_ROLES[0],
+      criteria: [
+        ...SEED_ROLES[0].criteria,
+        {
+          id: "crit_rust_added",
+          label: "Rust Systems",
+          labelRo: "Rust Systems",
+          category: "must_have" as const,
+          weight: 5,
+          minYears: 2,
+          keywords: ["rust", "cargo"],
+        },
+      ],
+    };
+    const rescored = applyUpsertRole(seed, updatedRole);
+    const raduAfter = rescored.candidates.find(
+      (c) => c.fileName === SAMPLE_CV_FIXTURES[0].fileName
+    );
+    expect(raduAfter).toBeDefined();
+    expect(raduAfter?.mustHavePassed).toBe(false);
+    expect(raduAfter?.criterionResults.length).toBe(updatedRole.criteria.length);
+  });
+
+  it("parses employment date ranges without inflating score from standalone birth years", () => {
+    expect(extractYearsExperience("Born: 1996, Residence: Chisinau")).toBe(2);
+    expect(
+      extractYearsExperience("Software Engineer (2019 - 2023) at Acme Corp")
+    ).toBe(4);
+    expect(
+      extractYearsExperience("Explicit experience: 6 years in backend systems")
+    ).toBe(6);
   });
 });

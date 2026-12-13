@@ -6,6 +6,11 @@ import {
   InterviewQuestion,
   JobRole,
 } from "../storage/types";
+import {
+  enforceEvidenceGrounding,
+  findBestKeywordSegment,
+  normalizeTextForMatch,
+} from "./quote-verifier";
 
 const TIER_VALUE: Record<EvidenceTier, number> = {
   missing: 0,
@@ -68,6 +73,13 @@ export function computeWeightedRubricScore(
     partialOrUnverified,
     recommendedStatus,
   };
+}
+
+export function meetsPassThreshold(
+  candidate: Pick<CandidateEvaluation, "mustHavePassed" | "weightedScore">,
+  passScoreThreshold: number
+): boolean {
+  return candidate.mustHavePassed && candidate.weightedScore >= passScoreThreshold;
 }
 
 /**
@@ -135,7 +147,6 @@ export function buildGapTargetedQuestions(
     }
   }
 
-  // Always include at least one depth question for top verified must-have if candidate has 0 gaps
   if (questions.length === 0 && criteriaResults.length > 0) {
     const topCriterion = [...criteriaResults].sort((a, b) => b.weight - a.weight)[0];
     questions.push({
@@ -150,6 +161,91 @@ export function buildGapTargetedQuestions(
   }
 
   return questions;
+}
+
+/**
+ * Re-evaluates an already screened candidate against an updated JobRole rubric
+ * (updating weights, categories, minYears, and matching any newly added criteria).
+ */
+export function recalculateCandidateForRole(
+  candidate: CandidateEvaluation,
+  role: JobRole
+): CandidateEvaluation {
+  const existingById = new Map(
+    candidate.criterionResults.map((item) => [item.criterionId, item])
+  );
+
+  const nextResults: CriterionEvidence[] = role.criteria.map((criterion) => {
+    const prev = existingById.get(criterion.id);
+    if (prev) {
+      return enforceEvidenceGrounding({
+        rawCvText: candidate.rawCvText,
+        criterion,
+        proposedTier: prev.tier,
+        proposedQuote: prev.evidenceQuote,
+        detectedYears: prev.detectedYears,
+        rationaleEn: prev.rationaleEn,
+        rationaleRo: prev.rationaleRo,
+      });
+    }
+
+    const match = findBestKeywordSegment(candidate.rawCvText, criterion);
+    if (!match.verified || !match.exactQuote) {
+      return enforceEvidenceGrounding({
+        rawCvText: candidate.rawCvText,
+        criterion,
+        proposedTier: "missing",
+        proposedQuote: null,
+        detectedYears: null,
+        rationaleEn: `No explicit evidence found for ${criterion.label}.`,
+        rationaleRo: `No explicit evidence found for ${criterion.label}.`,
+      });
+    }
+
+    const keywords =
+      criterion.keywords.length > 0
+        ? criterion.keywords
+        : criterion.label.split(/[\s,/()+]+/).filter((t) => t.length >= 3);
+    const normQuote = normalizeTextForMatch(match.exactQuote);
+    const matchedCount = keywords.filter((kw) =>
+      normQuote.includes(normalizeTextForMatch(kw))
+    ).length;
+    const tier: EvidenceTier =
+      matchedCount >= 2 || matchedCount / Math.max(1, keywords.length) >= 0.4
+        ? "verified"
+        : "partial";
+
+    return enforceEvidenceGrounding({
+      rawCvText: candidate.rawCvText,
+      criterion,
+      proposedTier: tier,
+      proposedQuote: match.exactQuote,
+      detectedYears: candidate.yearsExperience,
+      rationaleEn:
+        tier === "verified"
+          ? `Verified match on ${criterion.label}.`
+          : `Partial match found for ${criterion.label}; probe depth in interview.`,
+      rationaleRo:
+        tier === "verified"
+          ? `Verified match on ${criterion.label}.`
+          : `Partial match found for ${criterion.label}; probe depth in interview.`,
+    });
+  });
+
+  const summary = computeWeightedRubricScore(nextResults);
+  const nextStatus =
+    candidate.decision === "pending"
+      ? summary.recommendedStatus
+      : candidate.status;
+
+  return {
+    ...candidate,
+    weightedScore: summary.weightedScore,
+    mustHavePassed: summary.mustHavePassed,
+    status: nextStatus,
+    criterionResults: nextResults,
+    interviewQuestions: buildGapTargetedQuestions(role, nextResults),
+  };
 }
 
 /**

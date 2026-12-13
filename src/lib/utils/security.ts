@@ -1,3 +1,4 @@
+import dns from "node:dns/promises";
 import net from "node:net";
 
 const BLOCKED_EXACT_HOSTS = new Set([
@@ -95,4 +96,38 @@ export function validatePublicWebhookUrl(
   }
 
   return { ok: true, url: urlObj };
+}
+
+/**
+ * Performs static URL validation plus DNS lookup to block domain names
+ * resolving to loopback, link-local, or private intranet IP addresses.
+ */
+export async function resolveAndVerifyPublicWebhookUrl(
+  rawUrl: string
+): Promise<{ ok: true; url: URL } | { ok: false; reason: string }> {
+  const staticCheck = validatePublicWebhookUrl(rawUrl);
+  if (!staticCheck.ok) return staticCheck;
+
+  const host = staticCheck.url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (net.isIP(host) !== 0) {
+    return staticCheck;
+  }
+
+  try {
+    const records = await dns.lookup(host, { all: true });
+    if (!records || records.length === 0) {
+      return { ok: false, reason: "Webhook hostname failed DNS resolution" };
+    }
+    for (const rec of records) {
+      if (rec.family === 4 && isPrivateOrReservedIpv4(rec.address)) {
+        return { ok: false, reason: "Webhook DNS resolves to a private IPv4 address" };
+      }
+      if (rec.family === 6 && isPrivateOrReservedIpv6(rec.address)) {
+        return { ok: false, reason: "Webhook DNS resolves to a private IPv6 address" };
+      }
+    }
+    return staticCheck;
+  } catch {
+    return { ok: false, reason: "Webhook hostname could not be resolved" };
+  }
 }

@@ -30,6 +30,10 @@ export const en = {
     missingGaps: "Missing Gaps",
     mustHavePassed: "All Must-Haves Passed",
     mustHaveFailed: "Missing Must-Have",
+    meetsThreshold: "Meets Threshold",
+    belowThreshold: "Below Threshold",
+    belowThresholdWarning: "Score is below the active policy threshold. Verify gaps before advancing.",
+    duplicateUpdatedNotice: "Updated existing candidate evaluation for this CV.",
     humanGateLabel: "Human Gate",
     autopilotLabel: "Automated Evidence",
     deterministicNotice: "Scored via deterministic EN/RO/RU verifier (no external LLM key required).",
@@ -142,6 +146,7 @@ export const en = {
     slotConfirmedToast: "Interview slot confirmed and Outbox invite logged.",
     scorecardSavedToast: "Structured scorecard saved.",
     icsDownloadedToast: "RFC-5545 .ics calendar invitation downloaded.",
+    invalidMeetingLinkError: "Meeting link must be a valid HTTP or HTTPS URL.",
     noShortlistedHint: "Approve a candidate for interview in Screening first, or select an existing candidate.",
   },
   roles: {

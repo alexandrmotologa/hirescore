@@ -5,6 +5,8 @@ import { HiringState, HiringStateSchema } from "./types";
 export class PostgresStore implements HiringDataStore {
   private readonly workspaceId: string;
   private readonly fallback: LocalDemoStore;
+  private saveChain: Promise<void> = Promise.resolve();
+  private latestPendingState: HiringState | null = null;
 
   constructor(workspaceId = "default") {
     this.workspaceId = workspaceId;
@@ -34,20 +36,34 @@ export class PostgresStore implements HiringDataStore {
     }
   }
 
+  /**
+   * Serializes remote persistence calls and coalesces rapid mutations
+   * (such as multi-CV batch scoring) so concurrent PUTs never overwrite or collide.
+   */
   async saveState(state: HiringState): Promise<void> {
     await this.fallback.saveState(state);
-    try {
-      await fetch("/api/workspace", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workspaceId: this.workspaceId, state }),
-      });
-    } catch {
-      // Local fallback already saved
-    }
+    this.latestPendingState = state;
+
+    this.saveChain = this.saveChain.then(async () => {
+      const target = this.latestPendingState;
+      if (!target) return;
+      this.latestPendingState = null;
+      try {
+        await fetch("/api/workspace", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ workspaceId: this.workspaceId, state: target }),
+        });
+      } catch {
+        // Local fallback already persisted
+      }
+    });
+
+    return this.saveChain;
   }
 
   async resetState(): Promise<HiringState> {
+    this.latestPendingState = null;
     try {
       const res = await fetch("/api/workspace", {
         method: "PUT",

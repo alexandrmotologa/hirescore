@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { validatePublicWebhookUrl } from "@/lib/utils/security";
+import { resolveAndVerifyPublicWebhookUrl } from "@/lib/utils/security";
 
 const DispatchSchema = z.object({
   webhookUrl: z.string().min(8).max(500).optional(),
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const check = validatePublicWebhookUrl(targetUrl);
+    const check = await resolveAndVerifyPublicWebhookUrl(targetUrl);
     if (!check.ok) {
       return NextResponse.json(
         { delivered: false, error: check.reason },
@@ -38,6 +38,7 @@ export async function POST(req: NextRequest) {
       const res = await fetch(check.url.toString(), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        redirect: "manual",
         signal: controller.signal,
         body: JSON.stringify({
           source: "hirescore",
@@ -46,6 +47,12 @@ export async function POST(req: NextRequest) {
           payload: parsed.payload,
         }),
       });
+      if (res.status >= 300 && res.status < 400) {
+        return NextResponse.json(
+          { delivered: false, error: "Webhook redirects are blocked for SSRF protection" },
+          { status: 400 }
+        );
+      }
       return NextResponse.json({
         delivered: res.ok,
         status: res.status,

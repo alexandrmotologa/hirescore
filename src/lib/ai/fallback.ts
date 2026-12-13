@@ -38,7 +38,7 @@ function detectCvLanguage(text: string): "en" | "ro" | "ru" {
   return "en";
 }
 
-function extractYearsExperience(text: string): number {
+export function extractYearsExperience(text: string): number {
   const explicitMatch = text.match(
     /\b(\d{1,2}(?:[.,]\d)?)\s*\+?\s*(?:years|yrs|ani|лет|года)\b/i
   );
@@ -47,15 +47,28 @@ function extractYearsExperience(text: string): number {
     if (Number.isFinite(val) && val > 0 && val <= 45) return val;
   }
 
-  const yearMatches = [...text.matchAll(/\b(20\d{2}|199\d)\b/g)].map((m) =>
-    Number(m[1])
-  );
-  if (yearMatches.length >= 2) {
-    const minY = Math.min(...yearMatches);
-    const maxY = Math.max(...yearMatches, 2026);
-    const diff = Math.min(25, Math.max(1, maxY - minY));
-    return diff;
+  const currentYear = new Date().getUTCFullYear();
+  const rangePattern =
+    /\b((?:198\d|199\d|20[0-3]\d))\s*(?:-|–|—|to|până în|до)\s*((?:198\d|199\d|20[0-3]\d)|present|prezent|current|now|настоящее)\b/gi;
+
+  let minStart = Infinity;
+  let maxEnd = -Infinity;
+  for (const match of text.matchAll(rangePattern)) {
+    const startYear = Number(match[1]);
+    const endRaw = match[2].toLowerCase();
+    const endYear = /^\d{4}$/.test(endRaw)
+      ? Math.min(currentYear, Number(endRaw))
+      : currentYear;
+    if (startYear <= endYear && endYear - startYear <= 40) {
+      if (startYear < minStart) minStart = startYear;
+      if (endYear > maxEnd) maxEnd = endYear;
+    }
   }
+
+  if (Number.isFinite(minStart) && Number.isFinite(maxEnd) && maxEnd >= minStart) {
+    return Math.min(25, Math.max(1, maxEnd - minStart));
+  }
+
   return 2;
 }
 

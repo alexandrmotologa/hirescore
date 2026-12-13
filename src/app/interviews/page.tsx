@@ -7,14 +7,278 @@ import { HitlBadge } from "@/components/shared/HitlBadge";
 import { PrintableDoc } from "@/components/shared/PrintableDoc";
 import { getDefaultStartDateIso } from "@/lib/data/seed";
 import {
+  getCandidateDisplayName,
+  isCandidateMasked,
+  maskBlindText,
+} from "@/lib/domain/blind";
+import {
   AvailableInterviewSlot,
   buildInterviewIcs,
   findConflictFreeSlots,
 } from "@/lib/domain/scheduler";
 import { formatRecommendation } from "@/lib/i18n/labels";
+import { Dictionary } from "@/lib/i18n";
 import { useHiringStore } from "@/lib/storage/store";
-import { ScheduledInterview } from "@/lib/storage/types";
+import {
+  CandidateEvaluation,
+  JobRole,
+  ScheduledInterview,
+} from "@/lib/storage/types";
 import { downloadTextFile } from "@/lib/utils/download";
+
+function ScorecardEditor({
+  activeInterview,
+  interviewCandidate,
+  displayCandidateName,
+  isMasked,
+  interviewRole,
+  t,
+  onSaveScorecard,
+}: {
+  activeInterview: ScheduledInterview | null;
+  interviewCandidate: CandidateEvaluation | null;
+  displayCandidateName: string;
+  isMasked: boolean;
+  interviewRole: JobRole;
+  t: Dictionary;
+  onSaveScorecard: (
+    interviewId: string,
+    updates: {
+      scorecardNotes: string;
+      ratings: Record<string, number>;
+      recommendation: ScheduledInterview["recommendation"];
+      status: ScheduledInterview["status"];
+    }
+  ) => void;
+}) {
+  const [notesDraft, setNotesDraft] = useState<string>(
+    activeInterview?.scorecardNotes ?? ""
+  );
+  const [ratingsDraft, setRatingsDraft] = useState<Record<string, number>>(
+    activeInterview?.ratings ?? {}
+  );
+  const [recDraft, setRecDraft] = useState<ScheduledInterview["recommendation"]>(
+    activeInterview?.recommendation ?? "pending"
+  );
+
+  const scorecardPlain = [
+    `${t.interviews.scorecardTitle}`,
+    `Candidate: ${displayCandidateName || "N/A"}`,
+    `Role: ${interviewRole.title}`,
+    `Weighted CV Score: ${interviewCandidate?.weightedScore ?? 0}/100`,
+    `Recommendation: ${formatRecommendation(recDraft)}`,
+    "",
+    "Criteria & Ratings:",
+    ...interviewRole.criteria.map((c) => {
+      const ev = interviewCandidate?.criterionResults.find(
+        (r) => r.criterionId === c.id
+      );
+      const quoteText =
+        ev?.evidenceQuote && interviewCandidate && isMasked
+          ? maskBlindText(ev.evidenceQuote, interviewCandidate)
+          : ev?.evidenceQuote;
+      return `- ${c.label} (Rating: ${ratingsDraft[c.id] ?? "-"}/5) | CV Quote: ${quoteText ?? "N/A"}`;
+    }),
+    "",
+    "Gap-Targeted Questions:",
+    ...(interviewCandidate?.interviewQuestions ?? []).map(
+      (q, i) => `${i + 1}. ${q.questionEn}`
+    ),
+    "",
+    `Notes:\n${notesDraft || "-"}`,
+  ].join("\n");
+
+  const scorecardMarkdown = [
+    `# ${t.interviews.scorecardTitle}`,
+    `- **Candidate:** ${displayCandidateName || "N/A"}`,
+    `- **Role:** ${interviewRole.title}`,
+    `- **Weighted CV Score:** ${interviewCandidate?.weightedScore ?? 0}/100`,
+    `- **Recommendation:** ${formatRecommendation(recDraft)}`,
+    "",
+    "## Criteria & Ratings",
+    ...interviewRole.criteria.map((c) => {
+      const ev = interviewCandidate?.criterionResults.find(
+        (r) => r.criterionId === c.id
+      );
+      const quoteText =
+        ev?.evidenceQuote && interviewCandidate && isMasked
+          ? maskBlindText(ev.evidenceQuote, interviewCandidate)
+          : ev?.evidenceQuote;
+      return `- **${c.label}** (${ratingsDraft[c.id] ?? "-"}/5): ${quoteText ? `"${quoteText}"` : "_Missing in CV_"}`;
+    }),
+    "",
+    "## Gap-Targeted Questions",
+    ...(interviewCandidate?.interviewQuestions ?? []).map(
+      (q, i) => `${i + 1}. ${q.questionEn}`
+    ),
+    "",
+    `## Interviewer Observations\n${notesDraft || "_No notes recorded yet._"}`,
+  ].join("\n");
+
+  function handleSave() {
+    if (!activeInterview) return;
+    onSaveScorecard(activeInterview.id, {
+      scorecardNotes: notesDraft,
+      ratings: ratingsDraft,
+      recommendation: recDraft,
+      status: recDraft === "pending" ? "scheduled" : "completed",
+    });
+  }
+
+  return (
+    <PrintableDoc
+      title={t.interviews.scorecardTitle}
+      fileBaseName={`scorecard-${(displayCandidateName || "candidate").replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase()}`}
+      plainText={scorecardPlain}
+      markdownText={scorecardMarkdown}
+    >
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">
+              {t.interviews.scorecardTitle}
+            </h2>
+            <p className="mt-1 text-sm text-slate-700">
+              {displayCandidateName || "Candidate"} · {interviewRole.title}
+            </p>
+          </div>
+          <div className="text-right font-mono text-xs text-slate-600 tabular-nums">
+            <p>
+              {t.common.scoreOutOf100}:{" "}
+              <strong>{interviewCandidate?.weightedScore ?? 0}/100</strong>
+            </p>
+            {activeInterview && (
+              <p className="mt-1 inline-flex items-center gap-1">
+                <CalendarClock className="h-3.5 w-3.5" strokeWidth={1.75} />
+                {activeInterview.startIso.slice(0, 16).replace("T", " ")} UTC
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-2.5">
+          {interviewRole.criteria.map((criterion) => {
+            const ev = interviewCandidate?.criterionResults.find(
+              (r) => r.criterionId === criterion.id
+            );
+            const currentRating = ratingsDraft[criterion.id] ?? 0;
+            const quoteText =
+              ev?.evidenceQuote && interviewCandidate && isMasked
+                ? maskBlindText(ev.evidenceQuote, interviewCandidate)
+                : ev?.evidenceQuote;
+
+            return (
+              <div
+                key={criterion.id}
+                className="rounded-lg border border-slate-200 p-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-slate-900">
+                    {criterion.label}
+                  </span>
+                  <div className="no-print flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((score) => (
+                      <button
+                        key={score}
+                        type="button"
+                        onClick={() =>
+                          setRatingsDraft((prev) => ({
+                            ...prev,
+                            [criterion.id]: score,
+                          }))
+                        }
+                        className={`no-wrap-control h-7 w-7 rounded border font-mono text-xs font-semibold transition cursor-pointer ${
+                          currentRating === score
+                            ? "border-[#0369A1] bg-[#0369A1] text-white"
+                            : "border-slate-400 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        {score}
+                        <span className="sr-only"> / 5 {criterion.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <p className="mt-1 text-xs text-slate-600">
+                  {quoteText ? `"${quoteText}"` : t.screening.noQuoteFound}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+
+        {interviewCandidate && interviewCandidate.interviewQuestions.length > 0 && (
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">
+              {t.screening.interviewQuestionsTitle}
+            </h3>
+            <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-slate-800">
+              {interviewCandidate.interviewQuestions.map((q) => (
+                <li key={q.id}>{q.questionEn}</li>
+              ))}
+            </ol>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 sm:grid-cols-3">
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="scorecard-notes"
+              className="block text-xs font-semibold text-slate-700"
+            >
+              {t.interviews.scorecardNotesLabel}
+            </label>
+            <textarea
+              id="scorecard-notes"
+              rows={3}
+              value={notesDraft}
+              onChange={(e) => setNotesDraft(e.target.value)}
+              placeholder={t.interviews.scorecardNotesPlaceholder}
+              className="mt-1 w-full rounded-lg border border-slate-500 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#0369A1] focus:outline-none"
+            />
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <label
+                htmlFor="scorecard-rec"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                {t.interviews.recommendationLabel}
+              </label>
+              <select
+                id="scorecard-rec"
+                value={recDraft}
+                onChange={(e) =>
+                  setRecDraft(
+                    e.target.value as ScheduledInterview["recommendation"]
+                  )
+                }
+                className="mt-1 w-full rounded-lg border border-slate-500 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#0369A1] focus:outline-none"
+              >
+                <option value="pending">{formatRecommendation("pending")}</option>
+                <option value="strong_hire">
+                  {formatRecommendation("strong_hire")}
+                </option>
+                <option value="hire">{formatRecommendation("hire")}</option>
+                <option value="no_hire">{formatRecommendation("no_hire")}</option>
+              </select>
+            </div>
+
+            <button
+              type="button"
+              disabled={!activeInterview}
+              onClick={handleSave}
+              className="no-print no-wrap-control w-full rounded-lg bg-[#0369A1] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#075985] disabled:opacity-50 cursor-pointer"
+            >
+              {t.interviews.saveScorecardBtn}
+            </button>
+          </div>
+        </div>
+      </div>
+    </PrintableDoc>
+  );
+}
 
 export default function InterviewsPage() {
   const {
@@ -47,7 +311,9 @@ export default function InterviewsPage() {
   const [durationMinutes, setDurationMinutes] = useState<45 | 60>(
     state.policy.defaultInterviewDuration
   );
-  const [startDateIso, setStartDateIso] = useState<string>(getDefaultStartDateIso());
+  const [startDateIso, setStartDateIso] = useState<string>(() =>
+    getDefaultStartDateIso()
+  );
   const [businessWindow, setBusinessWindow] = useState<number>(10);
   const [meetingLink, setMeetingLink] = useState<string>(
     "https://meet.jit.si/hirescore-panel"
@@ -97,15 +363,15 @@ export default function InterviewsPage() {
     ? state.roles.find((r) => r.id === activeInterview.roleId) ?? activeRole
     : activeRole;
 
-  const [notesDraft, setNotesDraft] = useState<string>(
-    activeInterview?.scorecardNotes ?? ""
-  );
-  const [ratingsDraft, setRatingsDraft] = useState<Record<string, number>>(
-    activeInterview?.ratings ?? {}
-  );
-  const [recDraft, setRecDraft] = useState<ScheduledInterview["recommendation"]>(
-    activeInterview?.recommendation ?? "pending"
-  );
+  function resolveCandidateLabel(cand: CandidateEvaluation | null): string {
+    if (!cand) return "Candidate";
+    const roleList = state.candidates.filter((c) => c.roleId === cand.roleId);
+    const idx = Math.max(
+      0,
+      roleList.findIndex((c) => c.id === cand.id)
+    );
+    return getCandidateDisplayName(cand, idx, state.blindMode);
+  }
 
   function toggleInterviewer(id: string) {
     setSelectedInterviewerIds((prev) =>
@@ -115,105 +381,73 @@ export default function InterviewsPage() {
 
   function handleConfirmSlot(slot: AvailableInterviewSlot) {
     if (!activeCandidate) return;
-    scheduleInterview({
+    const trimmedLink = meetingLink.trim();
+    if (trimmedLink) {
+      try {
+        const parsed = new URL(trimmedLink);
+        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+          pushToast("error", t.interviews.invalidMeetingLinkError);
+          return;
+        }
+      } catch {
+        pushToast("error", t.interviews.invalidMeetingLinkError);
+        return;
+      }
+    }
+
+    const created = scheduleInterview({
       candidateId: activeCandidate.id,
       roleId: activeRole.id,
       interviewerIds: selectedInterviewerIds,
       startIso: slot.startIso,
       endIso: slot.endIso,
       durationMinutes: slot.durationMinutes,
-      meetingLink,
+      meetingLink: trimmedLink,
     });
+    setSelectedInterviewId(created.id);
     pushToast("success", t.interviews.slotConfirmedToast);
   }
 
   function handleDownloadIcs(interview: ScheduledInterview) {
-    const cand = state.candidates.find((c) => c.id === interview.candidateId);
+    const cand = state.candidates.find((c) => c.id === interview.candidateId) ?? null;
     const role = state.roles.find((r) => r.id === interview.roleId);
     const panel = state.interviewers.filter((i) =>
       interview.interviewerIds.includes(i.id)
     );
+    const masked = cand ? isCandidateMasked(cand, state.blindMode) : false;
+    const displayName = resolveCandidateLabel(cand);
+
     const questionsText = (cand?.interviewQuestions ?? [])
       .map((q, idx) => `${idx + 1}. ${q.questionEn}`)
       .join("\n");
 
     const ics = buildInterviewIcs({
       uid: interview.id,
-      summary: `Technical Interview - ${cand?.fullName ?? "Candidate"} (${role?.title ?? ""})`,
+      summary: `Technical Interview - ${displayName} (${role?.title ?? ""})`,
       description: `Role: ${role?.title ?? ""}\nMeeting: ${interview.meetingLink}\n\nQuestions:\n${questionsText}`,
       startIso: interview.startIso,
       endIso: interview.endIso,
       location: interview.meetingLink || "Video Conference",
       attendees: [
         ...panel.map((p) => ({ name: p.fullName, email: p.email })),
-        ...(cand?.email ? [{ name: cand.fullName, email: cand.email }] : []),
+        ...(!masked && cand?.email
+          ? [{ name: cand.fullName, email: cand.email }]
+          : []),
       ],
     });
 
     downloadTextFile(
-      `interview-${(cand?.fullName ?? "candidate").replace(/\s+/g, "-").toLowerCase()}.ics`,
+      `interview-${displayName.replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase()}.ics`,
       ics,
       "text/calendar;charset=utf-8"
     );
     pushToast("success", t.interviews.icsDownloadedToast);
   }
 
-  function handleSaveScorecard() {
-    if (!activeInterview) return;
-    updateInterviewScorecard(activeInterview.id, {
-      scorecardNotes: notesDraft,
-      ratings: ratingsDraft,
-      recommendation: recDraft,
-      status: recDraft === "pending" ? "scheduled" : "completed",
-    });
-    pushToast("success", t.interviews.scorecardSavedToast);
-  }
-
-  const scorecardPlain = [
-    `${t.interviews.scorecardTitle}`,
-    `Candidate: ${interviewCandidate?.fullName ?? "N/A"}`,
-    `Role: ${interviewRole.title}`,
-    `Weighted CV Score: ${interviewCandidate?.weightedScore ?? 0}/100`,
-    `Recommendation: ${formatRecommendation(recDraft)}`,
-    "",
-    "Criteria & Ratings:",
-    ...interviewRole.criteria.map((c) => {
-      const ev = interviewCandidate?.criterionResults.find(
-        (r) => r.criterionId === c.id
-      );
-      return `- ${c.label} (Rating: ${ratingsDraft[c.id] ?? "-"}/5) | CV Quote: ${ev?.evidenceQuote ?? "N/A"}`;
-    }),
-    "",
-    "Gap-Targeted Questions:",
-    ...(interviewCandidate?.interviewQuestions ?? []).map(
-      (q, i) => `${i + 1}. ${q.questionEn}`
-    ),
-    "",
-    `Notes:\n${notesDraft || "-"}`,
-  ].join("\n");
-
-  const scorecardMarkdown = [
-    `# ${t.interviews.scorecardTitle}`,
-    `- **Candidate:** ${interviewCandidate?.fullName ?? "N/A"}`,
-    `- **Role:** ${interviewRole.title}`,
-    `- **Weighted CV Score:** ${interviewCandidate?.weightedScore ?? 0}/100`,
-    `- **Recommendation:** ${formatRecommendation(recDraft)}`,
-    "",
-    "## Criteria & Ratings",
-    ...interviewRole.criteria.map((c) => {
-      const ev = interviewCandidate?.criterionResults.find(
-        (r) => r.criterionId === c.id
-      );
-      return `- **${c.label}** (${ratingsDraft[c.id] ?? "-"}/5): ${ev?.evidenceQuote ? `"${ev.evidenceQuote}"` : "_Missing in CV_"}`;
-    }),
-    "",
-    "## Gap-Targeted Questions",
-    ...(interviewCandidate?.interviewQuestions ?? []).map(
-      (q, i) => `${i + 1}. ${q.questionEn}`
-    ),
-    "",
-    `## Interviewer Observations\n${notesDraft || "_No notes recorded yet._"}`,
-  ].join("\n");
+  const scorecardDisplayName = resolveCandidateLabel(interviewCandidate);
+  const scorecardMasked = interviewCandidate
+    ? isCandidateMasked(interviewCandidate, state.blindMode)
+    : false;
 
   return (
     <AppShell>
@@ -249,7 +483,7 @@ export default function InterviewsPage() {
                 >
                   {eligibleCandidates.map((cand) => (
                     <option key={cand.id} value={cand.id}>
-                      {cand.fullName} ({cand.weightedScore.toFixed(1)}/100)
+                      {resolveCandidateLabel(cand)} ({cand.weightedScore.toFixed(1)}/100)
                     </option>
                   ))}
                 </select>
@@ -435,9 +669,9 @@ export default function InterviewsPage() {
                   </h3>
                   <div className="mt-2.5 space-y-2">
                     {state.scheduledInterviews.map((sched) => {
-                      const cand = state.candidates.find(
-                        (c) => c.id === sched.candidateId
-                      );
+                      const cand =
+                        state.candidates.find((c) => c.id === sched.candidateId) ??
+                        null;
                       const active = activeInterview?.id === sched.id;
                       return (
                         <div
@@ -450,16 +684,11 @@ export default function InterviewsPage() {
                         >
                           <button
                             type="button"
-                            onClick={() => {
-                              setSelectedInterviewId(sched.id);
-                              setNotesDraft(sched.scorecardNotes);
-                              setRatingsDraft(sched.ratings);
-                              setRecDraft(sched.recommendation);
-                            }}
+                            onClick={() => setSelectedInterviewId(sched.id)}
                             className="text-left cursor-pointer"
                           >
                             <p className="text-sm font-semibold text-slate-900">
-                              {cand?.fullName ?? "Candidate"}
+                              {resolveCandidateLabel(cand)}
                             </p>
                             <p className="font-mono text-xs text-slate-600 tabular-nums">
                               {sched.startIso.slice(0, 16).replace("T", " ")} UTC ·{" "}
@@ -485,158 +714,19 @@ export default function InterviewsPage() {
           </div>
         </section>
 
-        {/* Printable A4 Interview Scorecard */}
-        <PrintableDoc
-          title={t.interviews.scorecardTitle}
-          fileBaseName={`scorecard-${(interviewCandidate?.fullName ?? "candidate").replace(/\s+/g, "-").toLowerCase()}`}
-          plainText={scorecardPlain}
-          markdownText={scorecardMarkdown}
-        >
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
-              <div>
-                <h2 className="text-xl font-bold text-slate-900">
-                  {t.interviews.scorecardTitle}
-                </h2>
-                <p className="mt-1 text-sm text-slate-700">
-                  {interviewCandidate?.fullName ?? "Candidate"} · {interviewRole.title}
-                </p>
-              </div>
-              <div className="text-right font-mono text-xs text-slate-600 tabular-nums">
-                <p>
-                  {t.common.scoreOutOf100}:{" "}
-                  <strong>{interviewCandidate?.weightedScore ?? 0}/100</strong>
-                </p>
-                {activeInterview && (
-                  <p className="mt-1 inline-flex items-center gap-1">
-                    <CalendarClock className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    {activeInterview.startIso.slice(0, 16).replace("T", " ")} UTC
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Criteria Rating Grid */}
-            <div className="space-y-2.5">
-              {interviewRole.criteria.map((criterion) => {
-                const ev = interviewCandidate?.criterionResults.find(
-                  (r) => r.criterionId === criterion.id
-                );
-                const currentRating = ratingsDraft[criterion.id] ?? 0;
-                return (
-                  <div
-                    key={criterion.id}
-                    className="rounded-lg border border-slate-200 p-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-slate-900">
-                        {criterion.label}
-                      </span>
-                      <div className="no-print flex items-center gap-1">
-                        {[1, 2, 3, 4, 5].map((score) => (
-                          <button
-                            key={score}
-                            type="button"
-                            onClick={() =>
-                              setRatingsDraft((prev) => ({
-                                ...prev,
-                                [criterion.id]: score,
-                              }))
-                            }
-                            className={`no-wrap-control h-7 w-7 rounded border font-mono text-xs font-semibold transition cursor-pointer ${
-                              currentRating === score
-                                ? "border-[#0369A1] bg-[#0369A1] text-white"
-                                : "border-slate-400 bg-white text-slate-700 hover:bg-slate-50"
-                            }`}
-                          >
-                            {score}
-                            <span className="sr-only"> / 5 {criterion.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <p className="mt-1 text-xs text-slate-600">
-                      {ev?.evidenceQuote
-                        ? `"${ev.evidenceQuote}"`
-                        : t.screening.noQuoteFound}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Gap-Targeted Questions */}
-            {interviewCandidate && interviewCandidate.interviewQuestions.length > 0 && (
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  {t.screening.interviewQuestionsTitle}
-                </h3>
-                <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-slate-800">
-                  {interviewCandidate.interviewQuestions.map((q) => (
-                    <li key={q.id}>{q.questionEn}</li>
-                  ))}
-                </ol>
-              </div>
-            )}
-
-            {/* Notes + Final Recommendation */}
-            <div className="grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 sm:grid-cols-3">
-              <div className="sm:col-span-2">
-                <label
-                  htmlFor="scorecard-notes"
-                  className="block text-xs font-semibold text-slate-700"
-                >
-                  {t.interviews.scorecardNotesLabel}
-                </label>
-                <textarea
-                  id="scorecard-notes"
-                  rows={3}
-                  value={notesDraft}
-                  onChange={(e) => setNotesDraft(e.target.value)}
-                  placeholder={t.interviews.scorecardNotesPlaceholder}
-                  className="mt-1 w-full rounded-lg border border-slate-500 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#0369A1] focus:outline-none"
-                />
-              </div>
-
-              <div className="space-y-3">
-                <div>
-                  <label
-                    htmlFor="scorecard-rec"
-                    className="block text-xs font-semibold text-slate-700"
-                  >
-                    {t.interviews.recommendationLabel}
-                  </label>
-                  <select
-                    id="scorecard-rec"
-                    value={recDraft}
-                    onChange={(e) =>
-                      setRecDraft(
-                        e.target.value as ScheduledInterview["recommendation"]
-                      )
-                    }
-                    className="mt-1 w-full rounded-lg border border-slate-500 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#0369A1] focus:outline-none"
-                  >
-                    <option value="pending">{formatRecommendation("pending")}</option>
-                    <option value="strong_hire">
-                      {formatRecommendation("strong_hire")}
-                    </option>
-                    <option value="hire">{formatRecommendation("hire")}</option>
-                    <option value="no_hire">{formatRecommendation("no_hire")}</option>
-                  </select>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={!activeInterview}
-                  onClick={handleSaveScorecard}
-                  className="no-print no-wrap-control w-full rounded-lg bg-[#0369A1] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#075985] disabled:opacity-50 cursor-pointer"
-                >
-                  {t.interviews.saveScorecardBtn}
-                </button>
-              </div>
-            </div>
-          </div>
-        </PrintableDoc>
+        <ScorecardEditor
+          key={activeInterview?.id ?? activeCandidate?.id ?? "none"}
+          activeInterview={activeInterview}
+          interviewCandidate={interviewCandidate}
+          displayCandidateName={scorecardDisplayName}
+          isMasked={scorecardMasked}
+          interviewRole={interviewRole}
+          t={t}
+          onSaveScorecard={(id, updates) => {
+            updateInterviewScorecard(id, updates);
+            pushToast("success", t.interviews.scorecardSavedToast);
+          }}
+        />
       </div>
     </AppShell>
   );

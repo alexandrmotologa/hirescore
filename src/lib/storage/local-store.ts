@@ -1,4 +1,5 @@
 import { createSeedState } from "../data/seed";
+import { recalculateCandidateForRole } from "../domain/rubric";
 import {
   AuditEvent,
   CandidateDecision,
@@ -75,15 +76,28 @@ export function applyAddCandidateEvaluation(
     CandidateEvaluation,
     "id" | "decision" | "decisionNote" | "decidedBy" | "decidedAt" | "screenedAt"
   >
-): HiringState {
+): { state: HiringState; replacedExisting: boolean } {
   const nowIso = new Date().toISOString();
+  const existingIdx = state.candidates.findIndex(
+    (c) =>
+      c.roleId === payload.roleId &&
+      (c.fileName.toLowerCase() === payload.fileName.toLowerCase() ||
+        (payload.email && c.email.toLowerCase() === payload.email.toLowerCase()))
+  );
+
+  const existing = existingIdx >= 0 ? state.candidates[existingIdx] : null;
+
   const candidate: CandidateEvaluation = {
     ...payload,
-    id: makeId("cand"),
-    decision: "pending",
-    decisionNote: "",
-    decidedBy: null,
-    decidedAt: null,
+    id: existing ? existing.id : makeId("cand"),
+    decision: existing ? existing.decision : "pending",
+    decisionNote: existing ? existing.decisionNote : "",
+    decidedBy: existing ? existing.decidedBy : null,
+    decidedAt: existing ? existing.decidedAt : null,
+    status:
+      existing && existing.decision !== "pending"
+        ? existing.status
+        : payload.status,
     screenedAt: nowIso,
   };
 
@@ -101,18 +115,28 @@ export function applyAddCandidateEvaluation(
         ? "Deterministic Scorer"
         : `Evidence Scorer (${payload.engineUsed})`,
     workflow: "screening",
-    summaryEn: `Screened ${candidate.fullName} for ${role?.title ?? "Role"} (${candidate.weightedScore}/100, ${verifiedCount} verified quotes).`,
-    summaryRo: `Evaluat ${candidate.fullName} pentru ${role?.titleRo ?? "Rol"} (${candidate.weightedScore}/100, ${verifiedCount} citate verificate).`,
+    summaryEn: `${existing ? "Re-screened" : "Screened"} ${candidate.fullName} for ${role?.title ?? "Role"} (${candidate.weightedScore}/100, ${verifiedCount} verified quotes).`,
+    summaryRo: `${existing ? "Reevaluat" : "Evaluat"} ${candidate.fullName} pentru ${role?.titleRo ?? "Rol"} (${candidate.weightedScore}/100, ${verifiedCount} citate verificate).`,
     minutesSaved: 18,
   };
 
+  const nextCandidates = existing
+    ? [
+        candidate,
+        ...state.candidates.filter((c) => c.id !== existing.id),
+      ]
+    : [candidate, ...state.candidates];
+
   return {
-    ...state,
-    candidates: [candidate, ...state.candidates],
-    auditLog: [audit, ...state.auditLog].slice(0, 60),
-    metrics: {
-      automatedTasksCount: state.metrics.automatedTasksCount + 1,
-      minutesSavedTotal: state.metrics.minutesSavedTotal + 18,
+    replacedExisting: Boolean(existing),
+    state: {
+      ...state,
+      candidates: nextCandidates,
+      auditLog: [audit, ...state.auditLog].slice(0, 60),
+      metrics: {
+        automatedTasksCount: state.metrics.automatedTasksCount + 1,
+        minutesSavedTotal: state.metrics.minutesSavedTotal + 18,
+      },
     },
   };
 }
@@ -335,6 +359,9 @@ export function applyUpsertRole(state: HiringState, role: JobRole): HiringState 
   const nextRoles = exists
     ? state.roles.map((r) => (r.id === role.id ? role : r))
     : [...state.roles, role];
+  const nextCandidates = state.candidates.map((cand) =>
+    cand.roleId === role.id ? recalculateCandidateForRole(cand, role) : cand
+  );
   const nowIso = new Date().toISOString();
 
   const audit: AuditEvent = {
@@ -352,6 +379,7 @@ export function applyUpsertRole(state: HiringState, role: JobRole): HiringState 
     ...state,
     selectedRoleId: role.id,
     roles: nextRoles,
+    candidates: nextCandidates,
     auditLog: [audit, ...state.auditLog].slice(0, 60),
   };
 }

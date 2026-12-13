@@ -1,5 +1,6 @@
 import { enforceEvidenceGrounding } from "../domain/quote-verifier";
 import { buildGapTargetedQuestions, computeWeightedRubricScore } from "../domain/rubric";
+import { addDaysIso, formatIsoDate, getPublicHoliday, isWeekendIso } from "../domain/scheduler";
 import {
   CandidateEvaluation,
   HiringState,
@@ -376,9 +377,15 @@ function buildInitialCandidates(): CandidateEvaluation[] {
   ];
 }
 
-export function getDefaultStartDateIso(): string {
-  // Next Monday or fixed deterministic business window in current timeframe
-  return "2026-12-14";
+export function getDefaultStartDateIso(now: Date = new Date()): string {
+  let cursor = formatIsoDate(now);
+  for (let i = 0; i < 14; i++) {
+    cursor = addDaysIso(cursor, 1);
+    if (!isWeekendIso(cursor) && getPublicHoliday(cursor) === null) {
+      return cursor;
+    }
+  }
+  return cursor;
 }
 
 export const SEED_INTERVIEWERS: Interviewer[] = [
