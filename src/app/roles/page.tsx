@@ -440,21 +440,36 @@ export default function RolesPage() {
               {state.roles.map((r) => {
                 const selected = !newRoleDraft && r.id === activeRole.id;
                 return (
-                  <button
+                  <article
                     key={r.id}
-                    type="button"
-                    onClick={() => handleSelectRole(r)}
-                    className={`w-full rounded-lg border p-3 text-left transition cursor-pointer ${
+                    className={`flex items-center justify-between gap-3 rounded-lg border p-3 transition ${
                       selected
                         ? "border-[#0369A1] bg-sky-50/70"
                         : "border-slate-200 bg-white hover:bg-slate-50"
                     }`}
                   >
-                    <p className="text-sm font-semibold text-slate-900">{r.title}</p>
-                    <p className="mt-0.5 text-xs text-slate-600">
-                      {r.department} · {r.criteria.length} criteria
-                    </p>
-                  </button>
+                    <div className="min-w-0">
+                      <h2 className="truncate text-sm font-semibold text-slate-900">
+                        {r.title}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-600">
+                        {r.department} · {r.criteria.length} criteria
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => handleSelectRole(r)}
+                      className={`no-wrap-control rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                        selected
+                          ? "border-[#0369A1] bg-[#0369A1] text-white"
+                          : "border-slate-300 bg-white text-slate-800 hover:bg-slate-100"
+                      }`}
+                    >
+                      {selected ? t.roles.editingRoleBtn : t.roles.editRoleBtn}
+                      <span className="sr-only"> {r.title}</span>
+                    </button>
+                  </article>
                 );
               })}
             </div>

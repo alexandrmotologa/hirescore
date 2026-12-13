@@ -86,6 +86,22 @@ export function meetsPassThreshold(
  * Generates targeted bilingual technical interview questions directly from missing
  * must-haves, unverified claims, and partial-evidence criteria.
  */
+/**
+ * Truncates text at the last word boundary at or before maxChars,
+ * appending "..." only when text was shortened.
+ */
+export function truncateAtWord(text: string, maxChars = 90): string {
+  const trimmed = text.trim();
+  if (trimmed.length <= maxChars) return trimmed;
+  const slice = trimmed.slice(0, maxChars);
+  const lastSpace = slice.lastIndexOf(" ");
+  const clean =
+    lastSpace >= Math.floor(maxChars * 0.4)
+      ? slice.slice(0, lastSpace).trimEnd()
+      : slice.trimEnd();
+  return `${clean}...`;
+}
+
 export function buildGapTargetedQuestions(
   role: JobRole,
   criteriaResults: CriterionEvidence[]
@@ -135,12 +151,15 @@ export function buildGapTargetedQuestions(
     }
 
     if (item.tier === "partial") {
+      const quoteSnippet = item.evidenceQuote
+        ? truncateAtWord(item.evidenceQuote, 90)
+        : "";
       questions.push({
         id: `q_${item.criterionId}`,
         criterionId: item.criterionId,
         severity: "depth_check",
-        questionEn: `Regarding ${item.label}${item.evidenceQuote ? ` ("${item.evidenceQuote.slice(0, 80)}")` : ""}, what depth of ownership did you have versus team-level support?`,
-        questionRo: `Referitor la ${item.labelRo}${item.evidenceQuote ? ` ("${item.evidenceQuote.slice(0, 80)}")` : ""}, care a fost nivelul tău direct de responsabilitate față de contribuția echipei?`,
+        questionEn: `Regarding ${item.label}${quoteSnippet ? ` ("${quoteSnippet}")` : ""}, what depth of ownership did you have versus team-level support?`,
+        questionRo: `Referitor la ${item.labelRo}${quoteSnippet ? ` ("${quoteSnippet}")` : ""}, care a fost nivelul tău direct de responsabilitate față de contribuția echipei?`,
         probingGoalEn: `Probe depth and duration beyond partial CV signal for ${item.label}.`,
         probingGoalRo: `Verifică profunzimea și durata reală dincolo de semnalul parțial din CV pentru ${item.labelRo}.`,
       });

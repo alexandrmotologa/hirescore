@@ -9,7 +9,12 @@ import {
   meetsPassThreshold,
   recalculateCandidateForRole,
   sortCandidatesLeaderboard,
+  truncateAtWord,
 } from "@/lib/domain/rubric";
+import {
+  buildHrAutopilotHandoffPayload,
+  formatHrAutopilotOnboardingBrief,
+} from "@/lib/domain/handoff";
 import {
   getCandidateDisplayName,
   maskBlindText,
@@ -139,12 +144,67 @@ describe("rubric scoring and leaderboard", () => {
     expect(sorted[1].id).toBe("fail");
   });
 
-  it("generates gap-targeted technical interview questions", () => {
+  it("generates gap-targeted technical interview questions without mid-word quote cuts", () => {
     const seed = createSeedState();
     const irina = seed.candidates[1];
     const questions = buildGapTargetedQuestions(SEED_ROLES[0], irina.criterionResults);
     expect(questions.length).toBeGreaterThan(0);
     expect(questions[0].severity).toBe("critical_gap");
+    expect(questions.every((q) => !q.questionEn.includes('pentru rap")'))).toBe(true);
+
+    const longQuote =
+      "Engineered distributed PostgreSQL analytics pipelines with strict schema migrations and comprehensive monitoring across multi-region clusters";
+    expect(truncateAtWord("Short verbatim quote", 90)).toBe("Short verbatim quote");
+    const truncated = truncateAtWord(longQuote, 90);
+    expect(truncated.endsWith("...")).toBe(true);
+    expect(truncated.length).toBeLessThanOrEqual(93);
+    expect(truncated).not.toContain("compreh...");
+
+    const partialQuestions = buildGapTargetedQuestions(SEED_ROLES[0], [
+      {
+        ...irina.criterionResults[1],
+        tier: "partial",
+        evidenceQuote: longQuote,
+      },
+    ]);
+    expect(partialQuestions[0].questionEn).toContain(truncated);
+    expect(partialQuestions[0].questionRo).toContain(truncated);
+  });
+
+  it("builds HR Autopilot handoff JSON and brief while respecting blind masking", () => {
+    const seed = createSeedState();
+    const role = SEED_ROLES[0];
+    const radu = seed.candidates[0];
+    const irina = seed.candidates[1];
+
+    const unmasked = buildHrAutopilotHandoffPayload({
+      candidate: radu,
+      displayName: radu.fullName,
+      isMasked: false,
+      role,
+      scheduledInterview: seed.scheduledInterviews[0],
+      interviewers: seed.interviewers,
+    });
+    expect(unmasked.fullName).toBe("Radu Gheorghiță");
+    expect(unmasked.email).toBe("radu.gheorghita@example.md");
+    expect(unmasked.scheduledInterview?.panel).toEqual(["Elena Rusu", "Dan Cojocaru"]);
+
+    const brief = formatHrAutopilotOnboardingBrief(unmasked);
+    expect(brief).toContain("Candidate: Radu Gheorghiță");
+    expect(brief).toContain("Target Role: Senior Full-Stack TypeScript Engineer");
+    expect(brief).toContain("Department: Platform Engineering");
+
+    const masked = buildHrAutopilotHandoffPayload({
+      candidate: irina,
+      displayName: "Candidate #B",
+      isMasked: true,
+      role,
+      scheduledInterview: null,
+      interviewers: seed.interviewers,
+    });
+    expect(masked.fullName).toBe("Candidate #B");
+    expect(masked.email).toBe("[EMAIL REDACTED]");
+    expect(masked.blindMasked).toBe(true);
   });
 });
 

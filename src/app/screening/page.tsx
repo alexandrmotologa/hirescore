@@ -503,14 +503,9 @@ export default function ScreeningPage() {
                   const passesThreshold = meetsPassThreshold(cand, threshold);
 
                   return (
-                    <button
+                    <article
                       key={cand.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedCandidateId(cand.id);
-                        setActiveCriterionId(null);
-                      }}
-                      className={`w-full rounded-xl border p-4 text-left transition cursor-pointer ${
+                      className={`w-full rounded-xl border p-4 transition ${
                         active
                           ? "border-[#0369A1] bg-sky-50/70"
                           : "border-slate-200 bg-white hover:border-slate-300"
@@ -518,17 +513,37 @@ export default function ScreeningPage() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-slate-900">
+                          <h3 className="truncate text-sm font-semibold text-slate-900">
                             {displayName}
-                          </p>
+                          </h3>
                           <p className="mt-0.5 truncate font-mono text-xs text-slate-600">
                             {cand.detectedLanguage.toUpperCase()} · {cand.yearsExperience}{" "}
                             {t.common.yearsShort}
                           </p>
                         </div>
-                        <span className="no-wrap-control rounded-lg bg-slate-900 px-2.5 py-1 font-mono text-xs font-bold text-white tabular-nums">
-                          {cand.weightedScore.toFixed(1)}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="no-wrap-control rounded-lg bg-slate-900 px-2.5 py-1 font-mono text-xs font-bold text-white tabular-nums">
+                            {cand.weightedScore.toFixed(1)}
+                          </span>
+                          <button
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => {
+                              setSelectedCandidateId(cand.id);
+                              setActiveCriterionId(null);
+                            }}
+                            className={`no-wrap-control rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                              active
+                                ? "border-[#0369A1] bg-[#0369A1] text-white"
+                                : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
+                            }`}
+                          >
+                            {active
+                              ? t.screening.selectedCandidateBtn
+                              : t.screening.inspectCandidateBtn}
+                            <span className="sr-only"> {displayName}</span>
+                          </button>
+                        </div>
                       </div>
 
                       <div className="mt-3 flex flex-wrap items-center gap-1.5">
@@ -556,7 +571,7 @@ export default function ScreeningPage() {
                           </span>
                         )}
                       </div>
-                    </button>
+                    </article>
                   );
                 })}
               </div>
@@ -609,11 +624,9 @@ export default function ScreeningPage() {
                         const isSelectedCrit =
                           activeCriterion?.criterionId === crit.criterionId;
                         return (
-                          <button
+                          <article
                             key={crit.criterionId}
-                            type="button"
-                            onClick={() => setActiveCriterionId(crit.criterionId)}
-                            className={`w-full text-left rounded-xl border p-3.5 transition cursor-pointer ${
+                            className={`w-full rounded-xl border p-3.5 transition ${
                               isSelectedCrit
                                 ? "border-[#0369A1] bg-sky-50/50"
                                 : "border-slate-200 bg-slate-50/50 hover:border-slate-300"
@@ -621,9 +634,9 @@ export default function ScreeningPage() {
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-sm font-semibold text-slate-900">
+                                <h4 className="text-sm font-semibold text-slate-900">
                                   {crit.label}
-                                </span>
+                                </h4>
                                 <span className="no-wrap-control rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700">
                                   {formatCriterionCategory(crit.category)} · W{crit.weight}
                                 </span>
@@ -651,6 +664,24 @@ export default function ScreeningPage() {
                                 <span className="no-wrap-control rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700">
                                   {formatVerificationStatus(crit.verificationStatus)}
                                 </span>
+
+                                <button
+                                  type="button"
+                                  aria-pressed={isSelectedCrit}
+                                  onClick={() => setActiveCriterionId(crit.criterionId)}
+                                  className={`no-wrap-control rounded-lg border px-2.5 py-0.5 text-[11px] font-semibold transition cursor-pointer ${
+                                    isSelectedCrit
+                                      ? "border-[#0369A1] bg-[#0369A1] text-white"
+                                      : "border-slate-300 bg-white text-slate-800 hover:bg-slate-100"
+                                  }`}
+                                >
+                                  {isSelectedCrit
+                                    ? t.screening.highlightedQuoteBtn
+                                    : crit.evidenceQuote
+                                      ? t.screening.highlightQuoteBtn
+                                      : t.screening.reviewCriterionBtn}
+                                  <span className="sr-only"> {crit.label}</span>
+                                </button>
                               </div>
                             </div>
 
@@ -671,7 +702,7 @@ export default function ScreeningPage() {
                                 {t.screening.noQuoteFound}
                               </p>
                             )}
-                          </button>
+                          </article>
                         );
                       })}
                     </div>

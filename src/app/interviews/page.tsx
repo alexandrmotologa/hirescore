@@ -1,7 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarClock, CheckCircle2, Download, Users } from "lucide-react";
+import {
+  CalendarClock,
+  CheckCircle2,
+  Copy,
+  Download,
+  ExternalLink,
+  FileJson,
+  Users,
+} from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { HitlBadge } from "@/components/shared/HitlBadge";
 import { PrintableDoc } from "@/components/shared/PrintableDoc";
@@ -11,6 +19,11 @@ import {
   isCandidateMasked,
   maskBlindText,
 } from "@/lib/domain/blind";
+import {
+  buildHrAutopilotHandoffPayload,
+  formatHrAutopilotOnboardingBrief,
+  HR_AUTOPILOT_ONBOARDING_URL,
+} from "@/lib/domain/handoff";
 import {
   AvailableInterviewSlot,
   buildInterviewIcs,
@@ -449,6 +462,73 @@ export default function InterviewsPage() {
     ? isCandidateMasked(interviewCandidate, state.blindMode)
     : false;
 
+  const canHandoffToAutopilot = Boolean(
+    interviewCandidate &&
+      (activeInterview?.candidateId === interviewCandidate.id ||
+        interviewCandidate.decision === "shortlist" ||
+        interviewCandidate.status === "INTERVIEW_SCHEDULED")
+  );
+
+  function handleExportHandoffJson() {
+    if (!interviewCandidate) return;
+    const payload = buildHrAutopilotHandoffPayload({
+      candidate: interviewCandidate,
+      displayName: scorecardDisplayName,
+      isMasked: scorecardMasked,
+      role: interviewRole,
+      scheduledInterview:
+        activeInterview?.candidateId === interviewCandidate.id
+          ? activeInterview
+          : null,
+      interviewers: state.interviewers,
+    });
+    const slug = scorecardDisplayName
+      .replace(/[^a-zA-Z0-9]+/g, "-")
+      .toLowerCase();
+    downloadTextFile(
+      `hr-autopilot-handoff-${slug}.json`,
+      `${JSON.stringify(payload, null, 2)}\n`,
+      "application/json;charset=utf-8"
+    );
+    pushToast("success", t.interviews.handoffJsonToast);
+  }
+
+  async function handleCopyOnboardingBrief() {
+    if (!interviewCandidate) return;
+    const payload = buildHrAutopilotHandoffPayload({
+      candidate: interviewCandidate,
+      displayName: scorecardDisplayName,
+      isMasked: scorecardMasked,
+      role: interviewRole,
+      scheduledInterview:
+        activeInterview?.candidateId === interviewCandidate.id
+          ? activeInterview
+          : null,
+      interviewers: state.interviewers,
+    });
+    const brief = formatHrAutopilotOnboardingBrief(payload);
+
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(brief);
+        pushToast("success", t.interviews.handoffCopiedToast);
+        return;
+      }
+    } catch {
+      // Fall back to file download when clipboard permission is unavailable
+    }
+
+    const slug = scorecardDisplayName
+      .replace(/[^a-zA-Z0-9]+/g, "-")
+      .toLowerCase();
+    downloadTextFile(
+      `hr-autopilot-brief-${slug}.txt`,
+      `${brief}\n`,
+      "text/plain;charset=utf-8"
+    );
+    pushToast("info", t.interviews.handoffBriefDownloadedToast);
+  }
+
   return (
     <AppShell>
       <div className="space-y-6">
@@ -674,7 +754,7 @@ export default function InterviewsPage() {
                         null;
                       const active = activeInterview?.id === sched.id;
                       return (
-                        <div
+                        <article
                           key={sched.id}
                           className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 ${
                             active
@@ -682,29 +762,46 @@ export default function InterviewsPage() {
                               : "border-slate-200 bg-white"
                           }`}
                         >
-                          <button
-                            type="button"
-                            onClick={() => setSelectedInterviewId(sched.id)}
-                            className="text-left cursor-pointer"
-                          >
-                            <p className="text-sm font-semibold text-slate-900">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-slate-900">
                               {resolveCandidateLabel(cand)}
                             </p>
                             <p className="font-mono text-xs text-slate-600 tabular-nums">
                               {sched.startIso.slice(0, 16).replace("T", " ")} UTC ·{" "}
                               {sched.durationMinutes} min
                             </p>
-                          </button>
+                          </div>
 
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadIcs(sched)}
-                            className="no-wrap-control inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 cursor-pointer"
-                          >
-                            <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-                            {t.common.downloadIcs}
-                          </button>
-                        </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => setSelectedInterviewId(sched.id)}
+                              className={`no-wrap-control rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                                active
+                                  ? "border-[#0369A1] bg-[#0369A1] text-white"
+                                  : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
+                              }`}
+                            >
+                              {active
+                                ? t.interviews.activeScorecardBtn
+                                : t.interviews.openScorecardBtn}
+                              <span className="sr-only">
+                                {" "}
+                                {resolveCandidateLabel(cand)}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadIcs(sched)}
+                              className="no-wrap-control inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 cursor-pointer"
+                            >
+                              <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              {t.common.downloadIcs}
+                            </button>
+                          </div>
+                        </article>
                       );
                     })}
                   </div>
@@ -727,6 +824,61 @@ export default function InterviewsPage() {
             pushToast("success", t.interviews.scorecardSavedToast);
           }}
         />
+
+        {canHandoffToAutopilot && (
+          <section className="no-print rounded-xl border border-slate-200 bg-white p-5">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  {t.interviews.handoffTitle}
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  {t.interviews.handoffSubtitle}
+                </p>
+                {scorecardMasked && (
+                  <p className="mt-1.5 text-xs font-medium text-amber-800">
+                    {t.interviews.handoffMaskedHint}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportHandoffJson}
+                  className="no-wrap-control inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 cursor-pointer"
+                >
+                  <FileJson className="h-4 w-4 text-[#0369A1]" strokeWidth={1.75} />
+                  {t.interviews.exportHandoffJsonBtn}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleCopyOnboardingBrief()}
+                  className="no-wrap-control inline-flex items-center gap-1.5 rounded-lg bg-[#0369A1] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#075985] cursor-pointer"
+                >
+                  <Copy className="h-4 w-4" strokeWidth={1.75} />
+                  {t.interviews.copyOnboardingBriefBtn}
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
+              <span>
+                Target intake fields: Candidate, Email, Target Role, Department, Summary
+              </span>
+              <a
+                href={HR_AUTOPILOT_ONBOARDING_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="no-wrap-control inline-flex items-center gap-1 font-medium text-[#0369A1] hover:underline"
+              >
+                {t.interviews.openHrAutopilotLink}
+                <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+              </a>
+            </div>
+          </section>
+        )}
       </div>
     </AppShell>
   );

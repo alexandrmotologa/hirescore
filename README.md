@@ -54,8 +54,8 @@
 2. **Multi-CV Intake and Evidence Workbench (`/screening`)**
    Starts with a clean intake state offering sample CV presets or real multi-file upload (PDF, DOCX, TXT, MD up to 4 MB and 20,000 characters), with duplicate CV replacement per role. Ranks candidates by Must-Have compliance first and weighted Nice-to-Have score second, marking policy `passScoreThreshold` status visually. Every criterion links to a verified verbatim quote highlighted and auto-scrolled directly inside the CV text. Quotes that fail normalized substring verification are downgraded to unverified claims and flagged for interviewer verification.
 
-3. **Scorecard and Slot Scheduler (`/interviews`)**
-   Scans interviewer busy intervals across Monday to Friday business hours (`09:00` to `17:30` `Europe/Chisinau`), excluding weekends and Republic of Moldova public holidays, to return top 3 conflict-free 45-minute or 60-minute interview windows. Exports RFC-5545 `.ics` calendar invitations and editable A4 printable Structured Interview Scorecards (`.txt`, `.md`, or Print A4) while respecting Blind Screening masking.
+3. **Scorecard, Slot Scheduler, and HR Autopilot Handoff (`/interviews`)**
+   Scans interviewer busy intervals across Monday to Friday business hours (`09:00` to `17:30` `Europe/Chisinau`), excluding weekends and Republic of Moldova public holidays, to return top 3 conflict-free 45-minute or 60-minute interview windows. Exports RFC-5545 `.ics` calendar invitations and editable A4 printable Structured Interview Scorecards (`.txt`, `.md`, or Print A4) while respecting Blind Screening masking. Includes a unidirectional `Handoff to HR Autopilot` export (`Export Handoff (.JSON)` and `Copy Onboarding Brief`) for shortlisted or scheduled candidates so approved hires can enter onboarding without modifying `hr-autopilot`.
 
 4. **Job Rubrics, Bias Guard and CSV Export (`/roles`)**
    Manages active job rubrics, Must-Have vs. Nice-to-Have criterion weights (`1` to `10`), optional minimum years thresholds, automatic rescoring of role candidates when weights or criteria change, workspace policy thresholds, and RFC-4180 CSV export of candidate evaluations.
