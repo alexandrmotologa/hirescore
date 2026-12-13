@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useHiringStore } from "@/lib/storage/store";
+import { useEscapeClose } from "@/lib/hooks/useEscapeClose";
 import { SettingsModal } from "./SettingsModal";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -31,6 +32,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEscapeClose(mobileNavOpen, () => setMobileNavOpen(false));
 
   const navItems = [
     { href: "/", label: t.nav.commandCenter, icon: LayoutDashboard },
@@ -115,6 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setMobileNavOpen((prev) => !prev)}
               aria-label="Toggle navigation menu"
+              aria-expanded={mobileNavOpen}
               className="no-wrap-control inline-flex lg:hidden items-center justify-center rounded-lg border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
               {mobileNavOpen ? (

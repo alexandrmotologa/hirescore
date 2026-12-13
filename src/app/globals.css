@@ -37,6 +37,17 @@ pre {
   flex-shrink: 0;
 }
 
+/* Crisp keyboard focus outline and brand selection surface */
+:focus-visible {
+  outline: 2px solid #0369a1;
+  outline-offset: 2px;
+}
+
+::selection {
+  background-color: #bae6fd;
+  color: #0f172a;
+}
+
 /* Explicit RGB border contrast (>3:1 WCAG 1.4.11) on form controls */
 input:not([type="checkbox"]):not([type="radio"]):not(.sr-only):not(:focus),
 select:not(:focus),

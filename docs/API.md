@@ -20,4 +20,4 @@ Scores a candidate CV (`<= 20,000` chars) against a `JobRole` rubric using the c
 - `engineUsed` and `noticeReason`: transparently informs the client whether live LLM or deterministic fallback ran.
 
 ## `POST /api/webhooks/dispatch`
-Validates outbound webhook URLs with `validatePublicWebhookUrl` (blocking localhost, `.internal`/`.local`, embedded credentials, numeric obfuscated IPs, and private/reserved IPv4/IPv6 ranges) and forwards sanitized shortlist or interview scheduling events.
+Validates outbound webhook URLs with `resolveAndVerifyPublicWebhookUrl` (blocking localhost, `.internal`/`.local`, embedded credentials, numeric obfuscated IPs, private/reserved IPv4/IPv6 ranges, and private DNS A/AAAA resolutions, while disabling redirect following via `redirect: "manual"`) and forwards sanitized shortlist or interview scheduling events.
